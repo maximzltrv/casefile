@@ -1,6 +1,7 @@
 body {
   margin: 0;
   font: 1.125rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
 
 main {
@@ -14,8 +15,7 @@ h2:focus {
 }
 
 #stage-text {
-  white-space: pre-line;
-  overflow-wrap: break-word;
+  white-space: pre-wrap;
 }
 
 label,

@@ -114,6 +114,8 @@ function startQuest() {
     return button.disabled ? undefined : checkAnswer();
   });
 
+  // A reload can restore the busy state of the previous page.
+  setBusy(false);
   document.title = payload.title;
   document.getElementById("quest-title").textContent = payload.title;
   showStage({ kind: "puzzle", ...payload.first });

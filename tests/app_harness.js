@@ -78,8 +78,12 @@ const commands = {
 
   // Submits each input in turn. Returns the state after the start, then the
   // states during and after each submission.
-  async play({ script, elements, inputs, withoutCrypto, brokenDecrypt, resubmit }) {
+  async play({ script, elements, inputs, withoutCrypto, brokenDecrypt, resubmit, restoredBusy }) {
     globalThis.document = fakeDocument(elements);
+    if (restoredBusy) {
+      document.getElementById("answer").readOnly = true;
+      document.getElementById("submit").disabled = true;
+    }
     if (withoutCrypto) {
       Object.defineProperty(globalThis, "crypto", { value: {} });
     }

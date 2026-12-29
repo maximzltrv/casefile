@@ -27,6 +27,8 @@ def render_page(quest: Quest, *, iterations: int = PBKDF2_ITERATIONS) -> str:
             "default-src 'none'",
             f"script-src {_csp_hash(script)}",
             f"style-src {_csp_hash(style)}",
+            # For the empty icon link, which stops the /favicon.ico request.
+            "img-src data:",
             # These two do not fall back to default-src.
             "base-uri 'none'",
             "form-action 'none'",

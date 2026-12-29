@@ -76,6 +76,7 @@ def test_content_security_policy_matches_the_inline_blocks(page: Page) -> None:
         "default-src 'none'"
         f"; script-src {csp_hash(page.script)}"
         f"; style-src {csp_hash(page.find('style').text)}"
+        "; img-src data:"
         "; base-uri 'none'; form-action 'none'"
     )
     tags = [element.tag for element in page.elements]
@@ -101,6 +102,17 @@ def test_page_loads_no_resource(page: Page) -> None:
 
     assert references == ["data:,"]
     assert not re.search(r"url\(|@import", page.find("style").text)
+
+
+def test_browser_does_not_restore_the_form(page: Page) -> None:
+    assert page.find("form", id="answer-form").attrs["autocomplete"] == "off"
+
+
+def test_quest_text_keeps_its_spacing_and_wraps(page: Page) -> None:
+    rules = dict(re.findall(r"(\S+) {([^}]*)}", page.find("style").text))
+
+    assert "overflow-wrap: anywhere;" in rules["body"]
+    assert "white-space: pre-wrap;" in rules["#stage-text"]
 
 
 def test_answer_field_cannot_reach_a_url(page: Page) -> None:

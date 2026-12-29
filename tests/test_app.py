@@ -3,11 +3,13 @@
 import sys
 import unicodedata
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from casefile.crypto import normalize_answer
+from casefile.model import FinalMessage
 from casefile.site import render_page
 from support import FAST_ITERATIONS, LOCKED_CONTENTS, QUEST, TYPED_ANSWERS, Page, parse_page
 from test_crypto import NORMALIZATION_TABLE
@@ -43,7 +45,9 @@ def test_normalization_table(run_app: RunApp, page: Page) -> None:
 
 def test_normalization_parity_for_every_character(run_app: RunApp, page: Page) -> None:
     # Unassigned characters are out: Python and Node.js can ship different
-    # Unicode versions. Surrogates and private use have no mappings.
+    # Unicode versions. That cannot lock a player out, because the loader admits
+    # only ASCII and basic Cyrillic characters in answers. Surrogates and
+    # private use have no mappings.
     inputs = [
         f"a{char}b"
         for char in map(chr, range(sys.maxunicode + 1))
@@ -123,6 +127,20 @@ def test_second_submission_is_ignored_while_checking(run_app: RunApp, page: Page
     states = play(run_app, page, TYPED_ANSWERS[0], resubmit=True)
 
     assert states[-1]["title"] == LOCKED_CONTENTS[0]["title"]
+
+
+def test_start_clears_a_busy_state_that_the_browser_restored(run_app: RunApp, page: Page) -> None:
+    (start,) = play(run_app, page, restoredBusy=True)
+
+    assert start["busy"] == [False, False]
+
+
+def test_browser_code_decrypts_content_longer_than_one_step(run_app: RunApp) -> None:
+    text = "Длинный текст.\n" * 500
+    quest = replace(QUEST, final=FinalMessage("Финал", text))
+    page = parse_page(render_page(quest, iterations=FAST_ITERATIONS))
+
+    assert play(run_app, page, *TYPED_ANSWERS)[-1]["text"] == text
 
 
 @pytest.mark.parametrize("failure", ["withoutCrypto", "brokenDecrypt"])
