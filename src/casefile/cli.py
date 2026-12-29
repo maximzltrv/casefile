@@ -6,7 +6,9 @@ import os
 import secrets
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
+from typing import TextIO
 
 from casefile.loader import QuestError, load_quest
 from casefile.site import render_page
@@ -50,9 +52,7 @@ def _build(source: Path, out: Path) -> int:
     except OSError as error:
         return _fail(f"cannot write {target}: {error.strerror}")
 
-    # Unlike stderr, stdout raises on characters that its encoding lacks.
-    encoding = sys.stdout.encoding or "utf-8"
-    print(f"Wrote {target}".encode(encoding, "backslashreplace").decode(encoding))
+    _print_line(f"Wrote {target}", sys.stdout)
     return 0
 
 
@@ -65,14 +65,36 @@ def _replace_file(target: Path, data: bytes) -> None:
     # Not tempfile: its files are readable by the owner only, and the page keeps
     # the mode of the temporary file.
     temporary = target.with_name(f".{target.name}.{secrets.token_hex(8)}.tmp")
+    # Outside the try block: if the path exists, the file is not ours to delete.
+    file = temporary.open("xb")
     try:
-        with temporary.open("xb") as file:
+        with file:
             file.write(data)
         os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
+    except BaseException:
+        # A failed cleanup must not hide the original error.
+        with suppress(OSError):
+            temporary.unlink()
+        raise
 
 
 def _fail(message: str) -> int:
-    print(f"casefile: error: {message}", file=sys.stderr)
+    _print_line(f"casefile: error: {message}", sys.stderr)
     return 1
+
+
+def _print_line(message: str, stream: TextIO | None) -> None:
+    """Print a line without ever failing: the exit code reports the result."""
+    # Python sets a standard stream to None if its descriptor is closed.
+    if stream is None:
+        return
+    encoding = stream.encoding or "utf-8"
+    text = message.encode(encoding, "backslashreplace").decode(encoding)
+    try:
+        # Without the flush, a closed pipe fails only at interpreter exit.
+        print(text, file=stream, flush=True)
+    except OSError:
+        # The text stays in the buffer. Close the stream, or the interpreter
+        # flushes it again at exit, fails and changes the exit code to 120.
+        with suppress(OSError):
+            stream.close()

@@ -1,5 +1,7 @@
 import errno
 import io
+import os
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +14,7 @@ from casefile.loader import load_quest
 from support import EXAMPLE, parse_page
 
 SECRET = "тайна"
+ENTRY_POINT = "import sys; from casefile.cli import main; sys.exit(main())"
 
 
 def test_build_example(
@@ -89,6 +92,99 @@ def test_failed_write_keeps_the_old_page_and_no_temporary_file(
     assert [path.parent for path in seen] == [tmp_path]
     assert list(tmp_path.iterdir()) == [target]
     assert target.read_text() == "old"
+
+
+@pytest.mark.parametrize("kind", ["file", "symlink"])
+def test_existing_file_at_the_temporary_path_is_not_deleted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    monkeypatch.setattr("casefile.cli.secrets.token_hex", lambda size: "known")
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep")
+    out = tmp_path / "out"
+    out.mkdir()
+    planted = out / ".index.html.known.tmp"
+    if kind == "file":
+        planted.write_text("keep")
+    else:
+        planted.symlink_to(victim)
+
+    assert main(["build", str(EXAMPLE), "--out", str(out)]) == 1
+
+    target = out / "index.html"
+    assert capsys.readouterr() == ("", f"casefile: error: cannot write {target}: File exists\n")
+    assert list(out.iterdir()) == [planted]
+    assert planted.is_symlink() == (kind == "symlink")
+    assert planted.read_text() == victim.read_text() == "keep"
+
+
+def test_failed_cleanup_does_not_hide_the_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_replace(source: Path, destination: Path) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def fail_unlink(path: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr("casefile.cli.os.replace", fail_replace)
+    monkeypatch.setattr(Path, "unlink", fail_unlink)
+
+    assert main(["build", str(EXAMPLE), "--out", str(tmp_path)]) == 1
+
+    assert capsys.readouterr().err.endswith(": No space left on device\n")
+
+
+def test_no_cleanup_after_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_unlink(path: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(Path, "unlink", fail_unlink)
+
+    assert main(["build", str(EXAMPLE), "--out", str(tmp_path)]) == 0
+
+
+def run_with_broken_pipe(stream: str, *args: str) -> tuple[int, str]:
+    """Run the command with one output stream on a pipe that nobody reads.
+
+    Returns the exit code and the content of the other output stream.
+    """
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", ENTRY_POINT, *args],
+            stdout=write_end if stream == "stdout" else subprocess.PIPE,
+            stderr=write_end if stream == "stderr" else subprocess.PIPE,
+            encoding="utf-8",
+            timeout=60,
+        )
+    finally:
+        os.close(write_end)
+    return result.returncode, result.stderr if stream == "stdout" else result.stdout
+
+
+def test_success_with_broken_stdout_pipe(tmp_path: Path) -> None:
+    result = run_with_broken_pipe("stdout", "build", str(EXAMPLE), "--out", str(tmp_path))
+
+    assert result == (0, "")
+    assert (tmp_path / "index.html").is_file()
+
+
+def test_error_with_broken_stderr_pipe(tmp_path: Path) -> None:
+    result = run_with_broken_pipe("stderr", "build", str(tmp_path / "missing.toml"))
+
+    assert result == (1, "")
+
+
+def test_error_with_closed_stderr_stays_out_of_stdout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stderr", None)
+
+    assert main(["build", str(tmp_path / "missing.toml")]) == 1
+
+    assert capsys.readouterr().out == ""
 
 
 def test_page_has_the_usual_file_mode(tmp_path: Path) -> None:
