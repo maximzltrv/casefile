@@ -36,6 +36,13 @@ def test_success_with_ascii_output(tmp_path: Path, directory: str) -> None:
     assert result.returncode == 0
 
 
+def test_success_with_closed_stdout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Python sets sys.stdout to None when the shell closes it (">&-").
+    monkeypatch.setattr("sys.stdout", None)
+
+    assert main(["build", str(EXAMPLE), "--out", str(tmp_path)]) == 0
+
+
 def test_error_with_ascii_output(tmp_path: Path) -> None:
     source = tmp_path / "квест.toml"
 

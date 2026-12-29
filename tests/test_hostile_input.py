@@ -4,6 +4,7 @@
 import hashlib
 import json
 import random
+import sys
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import replace
@@ -13,6 +14,7 @@ import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from casefile.crypto import normalize_answer
+from casefile.loader import QuestError, parse_quest
 from casefile.model import FinalMessage, Puzzle, Quest
 from casefile.site import render_page
 from support import FAST_ITERATIONS, LOCKED_CONTENTS, QUEST, TYPED_ANSWERS, Page, parse_page
@@ -185,3 +187,24 @@ def test_markup_in_quest_text_stays_text(run_app: RunApp) -> None:
     assert start["documentTitle"] == start["questTitle"] == MARKUP
     for state in (start, second, final):
         assert (state["title"], state["text"]) == (MARKUP, MARKUP)
+
+
+def test_every_accepted_answer_normalizes_the_same_way(run_app: RunApp) -> None:
+    def accepted(answer: str) -> bool:
+        puzzle = {"title": "t", "text": "t", "answer": answer}
+        final = {"title": "t", "text": "t"}
+        try:
+            parse_quest({"title": "t", "puzzle": [puzzle], "final": final})
+        except QuestError:
+            return False
+        return True
+
+    # A digit in front keeps the space acceptable and mixes no alphabets.
+    characters = [char for char in map(chr, range(sys.maxunicode + 1)) if accepted(f"1{char}")]
+    assert len(characters) == 26 * 2 + 33 * 2 + 10 + 1
+
+    # No character expands or disappears, and neighbours do not interact.
+    assert all(len(normalize_answer(f"1{char}1")) == 3 for char in characters)
+    pairs = [first + second for first in characters for second in characters]
+    outputs = run_app("normalize", script=build(QUEST).script, inputs=pairs)
+    assert outputs == [normalize_answer(pair) for pair in pairs]
