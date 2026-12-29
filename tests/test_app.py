@@ -24,14 +24,7 @@ def page() -> Page:
 
 def play(run_app: RunApp, page: Page, *inputs: str, **options: bool) -> list[dict[str, Any]]:
     """Submit the inputs one after another and return the page states."""
-    elements = {
-        element.attrs["id"]: {**element.attrs, "textContent": element.text}
-        for element in page.elements
-        if "id" in element.attrs
-    }
-    states: list[dict[str, Any]] = run_app(
-        "play", script=page.script, elements=elements, inputs=inputs, **options
-    )
+    states: list[dict[str, Any]] = run_app("play", **page.as_request(), inputs=inputs, **options)
     return states
 
 

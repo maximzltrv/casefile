@@ -6,65 +6,323 @@
 const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
 
+// Only what the page uses. Elements are not extensible, so an assignment to any
+// other property (innerHTML, for example) throws in the strict page script.
 class FakeElement {
-  constructor(id, attributes) {
-    this.id = id;
-    this.textContent = attributes.textContent ?? "";
-    this.hidden = "hidden" in attributes;
+  constructor(tag, attributes = {}) {
+    this.tag = tag;
+    this.attributes = {};
+    this.children = [];
+    this.parent = null;
+    this.listeners = {};
     this.value = "";
+    this.hidden = "hidden" in attributes;
     this.disabled = false;
     this.readOnly = false;
-    this.listeners = {};
+    for (const [name, value] of Object.entries(attributes)) {
+      this.setAttribute(name, value ?? "");
+    }
+    Object.preventExtensions(this);
+  }
+
+  get id() {
+    return this.attributes.id ?? "";
+  }
+
+  get className() {
+    return this.attributes.class ?? "";
+  }
+
+  set className(value) {
+    this.attributes.class = value;
+  }
+
+  get textContent() {
+    return this.children.map((child) => child.textContent ?? child).join("");
+  }
+
+  set textContent(value) {
+    this.replaceChildren(...(value === "" ? [] : [value]));
+  }
+
+  // The policy of the page blocks inline styles and inline event handlers.
+  setAttribute(name, value) {
+    if (name === "style" || name.startsWith("on") || typeof value !== "string") {
+      throw new Error(`bad attribute ${name}`);
+    }
+    this.attributes[name] = value;
+  }
+
+  append(...nodes) {
+    for (const node of nodes) {
+      if (node instanceof FakeElement) {
+        node.parent?.detach(node);
+        node.parent = this;
+      } else if (typeof node !== "string") {
+        throw new Error(`cannot append ${node}`);
+      }
+      this.children.push(node);
+    }
+  }
+
+  detach(node) {
+    this.children = this.children.filter((child) => child !== node);
+    node.parent = null;
+    if (document.focused && [...descendants(node)].includes(document.focused)) {
+      document.focused = null;
+    }
+  }
+
+  replaceChildren(...nodes) {
+    for (const child of this.children) {
+      if (child instanceof FakeElement) {
+        this.detach(child);
+      }
+    }
+    this.children = [];
+    this.append(...nodes);
   }
 
   addEventListener(type, listener) {
+    if (type in this.listeners) {
+      throw new Error(`second ${type} listener`);
+    }
     this.listeners[type] = listener;
   }
 
   focus() {
-    document.focused = this.id;
+    if (this.disabled || !isVisible(this)) {
+      throw new Error(`cannot focus ${this.tag} ${accessibleName(this)}`);
+    }
+    document.focused = this;
   }
 }
 
-function fakeDocument(elements) {
-  const byId = new Map(
-    Object.entries(elements).map(([id, attributes]) => [
-      id,
-      Object.preventExtensions(new FakeElement(id, attributes)),
-    ]),
-  );
-  // Unknown ids and unknown properties (innerHTML, for example) throw.
-  return Object.seal({
-    title: "",
-    focused: null,
-    getElementById(id) {
-      if (!byId.has(id)) {
-        throw new Error(`no element with id ${id}`);
-      }
-      return byId.get(id);
-    },
-  });
+function* descendants(node) {
+  yield node;
+  for (const child of node.children) {
+    if (child instanceof FakeElement) {
+      yield* descendants(child);
+    }
+  }
 }
 
+function isVisible(node) {
+  if (node === document.root) {
+    return true;
+  }
+  return node !== null && !node.hidden && isVisible(node.parent);
+}
+
+function accessibleName(node) {
+  return node.attributes["aria-label"] ?? node.textContent;
+}
+
+// Builds the page from a list of [tag, attributes, text, parent index].
+function fakeDocument(elements) {
+  const nodes = [];
+  const fake = {
+    title: "",
+    focused: null,
+    root: null,
+    getElementById(id) {
+      const found = nodes.find((node) => node.id === id);
+      if (!found) {
+        throw new Error(`no element with id ${id}`);
+      }
+      return found;
+    },
+    createElement: (tag) => new FakeElement(tag),
+  };
+  globalThis.document = Object.seal(fake);
+  for (const [tag, attributes, text, parent] of elements) {
+    const node = new FakeElement(tag, attributes);
+    node.textContent = text;
+    nodes.push(node);
+    if (parent === null) {
+      fake.root ??= node;
+    } else {
+      nodes[parent].append(node);
+    }
+  }
+}
+
+const byId = (id) => document.getElementById(id);
+
 function snapshot() {
-  const get = (id) => document.getElementById(id);
   return {
     documentTitle: document.title,
-    questTitle: get("quest-title").textContent,
-    title: get("stage-title").textContent,
-    text: get("stage-text").textContent,
-    message: get("message").textContent,
-    input: get("answer").value,
-    formHidden: get("answer-form").hidden,
-    busy: [get("answer").readOnly, get("submit").disabled],
-    focused: document.focused,
+    questTitle: byId("quest-title").textContent,
+    title: byId("stage-title").textContent,
+    text: byId("stage-text").textContent,
+    message: byId("message").textContent,
+    input: byId("answer").value,
+    formHidden: byId("answer-form").hidden,
+    busy: [byId("answer").readOnly, byId("submit").disabled],
+    focused: document.focused && (document.focused.id || accessibleName(document.focused)),
   };
+}
+
+// The snapshot plus the parts that depend on the puzzle kind and the progress.
+function fullSnapshot() {
+  const visible = [...descendants(document.root)].filter(isVisible);
+  const inWidget = [...descendants(byId("widget"))];
+  return {
+    ...snapshot(),
+    step: byId("step").textContent,
+    hint: isVisible(byId("hint")) ? byId("hint").textContent : null,
+    hintExpanded: byId("hint-button").attributes["aria-expanded"],
+    messageState: byId("message").className,
+    cardState: byId("card").className,
+    fieldVisible: isVisible(byId("answer")),
+    buttons: visible
+      .filter((node) => node.tag === "button")
+      .map((node) => accessibleName(node) + (node.disabled ? " (disabled)" : "")),
+    widget: inWidget
+      .flatMap((node) => node.children)
+      .filter((child) => typeof child === "string"),
+    widgetTags: inWidget.slice(1).map((node) => node.tag),
+  };
+}
+
+function submitForm() {
+  let prevented = false;
+  const event = { preventDefault: () => (prevented = true) };
+  if (byId("submit").disabled && !byId("answer").readOnly) {
+    throw new Error("inconsistent busy state");
+  }
+  const done = byId("answer-form").listeners.submit(event);
+  if (!prevented) {
+    throw new Error("the form submission was not prevented");
+  }
+  return done;
+}
+
+function click(name) {
+  const found = [...descendants(document.root)].filter(
+    (node) => node.tag === "button" && accessibleName(node) === name && isVisible(node),
+  );
+  if (found.length !== 1 || found[0].disabled) {
+    throw new Error(`cannot click ${name}: ${found.length} found`);
+  }
+  document.focused = found[0];
+  found[0].listeners.click();
+}
+
+function slide(value) {
+  const [slider] = [...descendants(byId("widget"))].filter((node) => node.tag === "input");
+  const { type, min, max } = slider.attributes;
+  if (type !== "range" || Number(value) < Number(min) || Number(value) > Number(max)) {
+    throw new Error("cannot move the slider");
+  }
+  slider.value = value;
+  slider.listeners.input();
+}
+
+// Storage modes: an object with the stored items, "missing", "blocked" (every
+// access throws) or "full" (every write throws).
+function installStorage(mode) {
+  const items = new Map(typeof mode === "object" ? Object.entries(mode) : []);
+  const storage = {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => {
+      if (mode === "full") {
+        throw new Error("QuotaExceededError");
+      }
+      items.set(key, value);
+    },
+    removeItem: (key) => items.delete(key),
+  };
+  Object.defineProperty(globalThis, "localStorage", {
+    get() {
+      if (mode === "blocked") {
+        throw new Error("SecurityError");
+      }
+      return mode === "missing" ? undefined : storage;
+    },
+  });
+  return items;
+}
+
+// Audio modes: "standard", "prefixed" (webkitAudioContext only), "missing",
+// "broken" (the constructor throws) or "refused" (resume() rejects).
+function installAudio(mode) {
+  const log = { contexts: 0, resumed: 0, frequencies: [] };
+  const node = () => ({ connect() {} });
+  class FakeAudioContext {
+    constructor() {
+      if (mode === "broken") {
+        throw new Error("no audio device");
+      }
+      log.contexts += 1;
+      this.state = "suspended";
+      this.currentTime = 1;
+      this.destination = {};
+    }
+
+    async resume() {
+      log.resumed += 1;
+      if (mode === "refused") {
+        throw new Error("NotAllowedError");
+      }
+      this.state = "running";
+    }
+
+    createOscillator() {
+      const frequency = { value: 440 };
+      const start = () => log.frequencies.push(frequency.value);
+      return { ...node(), frequency, start, stop() {} };
+    }
+
+    createGain() {
+      return { ...node(), gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } };
+    }
+  }
+  if (mode !== "missing") {
+    globalThis[mode === "prefixed" ? "webkitAudioContext" : "AudioContext"] = FakeAudioContext;
+  }
+  return log;
+}
+
+// Loads the page. The wait after a correct answer ends at once; `successes`
+// gets the state during that wait.
+function loadPage({ script, elements, storage = {}, audio = "missing", ...options }) {
+  fakeDocument(elements);
+  if (options.restoredBusy) {
+    byId("answer").readOnly = true;
+    byId("submit").disabled = true;
+  }
+  if (options.withoutCrypto) {
+    Object.defineProperty(globalThis, "crypto", { value: {} });
+  }
+  if (options.brokenDecrypt) {
+    crypto.subtle.decrypt = async () => {
+      throw new TypeError("synthetic failure");
+    };
+  }
+  const page = {
+    items: installStorage(storage),
+    audio: installAudio(audio),
+    successes: [],
+  };
+  globalThis.setTimeout = (callback) => {
+    page.successes.push(fullSnapshot());
+    setImmediate(callback);
+  };
+  // The value of the script is the promise of startQuest().
+  page.started = vm.runInThisContext(script);
+  return page;
 }
 
 const commands = {
   normalize({ script, inputs }) {
     vm.runInThisContext(script);
     return inputs.map((input) => normalizeAnswer(input));
+  },
+
+  shift({ script, texts }) {
+    vm.runInThisContext(script);
+    return texts.map(([text, shift]) => [shiftLetters(text, shift), countShifts(text)]);
   },
 
   async decrypt({ script, payload, attempts }) {
@@ -78,42 +336,51 @@ const commands = {
 
   // Submits each input in turn. Returns the state after the start, then the
   // states during and after each submission.
-  async play({ script, elements, inputs, withoutCrypto, brokenDecrypt, resubmit, restoredBusy }) {
-    globalThis.document = fakeDocument(elements);
-    if (restoredBusy) {
-      document.getElementById("answer").readOnly = true;
-      document.getElementById("submit").disabled = true;
-    }
-    if (withoutCrypto) {
-      Object.defineProperty(globalThis, "crypto", { value: {} });
-    }
-    if (brokenDecrypt) {
-      crypto.subtle.decrypt = async () => {
-        throw new TypeError("synthetic failure");
-      };
-    }
-    vm.runInThisContext(script);
-    const submit = () => {
-      let prevented = false;
-      const event = { preventDefault: () => (prevented = true) };
-      const done = document.getElementById("answer-form").listeners.submit(event);
-      if (!prevented) {
-        throw new Error("the form submission was not prevented");
-      }
-      return done;
-    };
+  async play({ inputs, resubmit, ...request }) {
+    await loadPage(request).started;
     const states = [snapshot()];
     for (const input of inputs) {
-      document.getElementById("answer").value = input;
-      const done = submit();
+      byId("answer").value = input;
+      const done = submitForm();
       states.push(snapshot());
-      if (resubmit && submit() !== undefined) {
+      if (resubmit && submitForm() !== undefined) {
         throw new Error("a second check started while the first one was running");
       }
       await done;
       states.push(snapshot());
     }
     return states;
+  },
+
+  // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME]
+  // or ["slide", VALUE]. Returns the state after the start and after each action.
+  async drive({ actions, ...request }) {
+    const decrypting = [];
+    const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+    crypto.subtle.decrypt = (...args) => {
+      decrypting.push(fullSnapshot());
+      return decrypt(...args);
+    };
+    const page = loadPage(request);
+    const loading = fullSnapshot();
+    await page.started;
+    const states = [fullSnapshot()];
+    for (const [action, argument] of actions) {
+      if (action === "type") {
+        byId("answer").value = argument;
+      } else {
+        await { submit: submitForm, click, slide }[action](argument);
+      }
+      states.push(fullSnapshot());
+    }
+    return {
+      loading,
+      decrypting,
+      states,
+      successes: page.successes,
+      storage: Object.fromEntries(page.items),
+      audio: page.audio,
+    };
   },
 };
 
