@@ -1,0 +1,146 @@
+import hashlib
+import re
+from base64 import b64decode, b64encode
+
+import pytest
+
+from casefile.crypto import normalize_answer
+from casefile.site import render_page
+from support import FAST_ITERATIONS, QUEST, Page, parse_page
+
+
+@pytest.fixture(scope="module")
+def html() -> str:
+    return render_page(QUEST, iterations=FAST_ITERATIONS)
+
+
+@pytest.fixture(scope="module")
+def page(html: str) -> Page:
+    return parse_page(html)
+
+
+def csp_hash(source: str) -> str:
+    return f"'sha256-{b64encode(hashlib.sha256(source.encode()).digest()).decode()}'"
+
+
+def test_payload(page: Page) -> None:
+    payload = page.payload
+    stages = payload.pop("stages")
+
+    assert payload == {
+        "version": 1,
+        "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": FAST_ITERATIONS},
+        "title": QUEST.title,
+        "first": {"title": QUEST.puzzles[0].title, "text": QUEST.puzzles[0].text},
+    }
+    assert len(stages) == 3
+    for stage in stages:
+        assert stage.keys() == {"salt", "nonce", "ct"}
+        assert len(b64decode(stage["salt"], validate=True)) == 16
+        assert len(b64decode(stage["nonce"], validate=True)) == 12
+        assert b64decode(stage["ct"], validate=True)
+
+
+def test_default_iteration_count_reaches_the_payload() -> None:
+    assert parse_page(render_page(QUEST)).payload["kdf"]["iterations"] == 600_000
+
+
+def test_embedded_json_is_escaped(page: Page) -> None:
+    source = page.find("script", id="payload").text
+
+    assert not set("<>&\u2028\u2029") & set(source)
+    assert r"\u003c/script\u003e\u003cb\u003e\u0026\u2028\u2029$style" in source
+
+
+def test_page_holds_no_answer_and_no_locked_text(html: str) -> None:
+    locked = [
+        *(text for puzzle in QUEST.puzzles[1:] for text in (puzzle.title, puzzle.text)),
+        QUEST.final.title,
+        QUEST.final.text,
+        *(puzzle.answer for puzzle in QUEST.puzzles),
+    ]
+    normalized_page = normalize_answer(html)
+
+    # Non-ASCII text stays readable in the page, so a plain search is enough.
+    assert QUEST.title in html
+    assert "\\u04" not in html
+    for text in locked:
+        assert text not in html
+        assert normalize_answer(text) not in normalized_page
+
+
+def test_content_security_policy_matches_the_inline_blocks(page: Page) -> None:
+    policy = page.find("meta", **{"http-equiv": "Content-Security-Policy"}).attrs["content"]
+
+    assert policy == (
+        "default-src 'none'"
+        f"; script-src {csp_hash(page.script)}"
+        f"; style-src {csp_hash(page.find('style').text)}"
+        "; img-src data:"
+        "; base-uri 'none'; form-action 'none'"
+    )
+    tags = [element.tag for element in page.elements]
+    assert tags.index("meta") + 1 < min(tags.index("style"), tags.index("script"))
+
+
+def test_page_metadata(page: Page) -> None:
+    assert page.find("html").attrs["lang"] == "ru"
+    assert page.find("meta", name="robots").attrs["content"] == "noindex, nofollow"
+    assert page.find("meta", name="referrer").attrs["content"] == "no-referrer"
+    assert page.find("meta", name="viewport").attrs["content"] == (
+        "width=device-width, initial-scale=1"
+    )
+
+
+def test_page_loads_no_resource(page: Page) -> None:
+    references = [
+        value
+        for element in page.elements
+        for name, value in element.attrs.items()
+        if name in {"src", "href", "action", "srcset", "data"}
+    ]
+
+    assert references == ["data:,"]
+    assert not re.search(r"url\(|@import", page.find("style").text)
+
+
+def test_browser_does_not_restore_the_form(page: Page) -> None:
+    assert page.find("form", id="answer-form").attrs["autocomplete"] == "off"
+
+
+def test_quest_text_keeps_its_spacing_and_wraps(page: Page) -> None:
+    rules = dict(re.findall(r"(\S+) {([^}]*)}", page.find("style").text))
+
+    assert "overflow-wrap: anywhere;" in rules["body"]
+    assert "white-space: pre-wrap;" in rules["#stage-text"]
+
+
+def test_answer_field_cannot_reach_a_url(page: Page) -> None:
+    assert "name" not in page.find("input", id="answer").attrs
+
+
+@pytest.mark.parametrize(
+    "forbidden",
+    [
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "fetch",
+        "XMLHttpRequest",
+        "sendBeacon",
+        "WebSocket",
+        "import(",
+        "localStorage",
+        "sessionStorage",
+        "indexedDB",
+        "cookie",
+        "location",
+        "history",
+        "console",
+        "<!--",
+    ],
+)
+def test_script_avoids(page: Page, forbidden: str) -> None:
+    assert forbidden not in page.script
