@@ -6,6 +6,7 @@ both files.
 """
 
 import json
+import math
 import os
 import re
 import unicodedata
@@ -24,6 +25,7 @@ PBKDF2_ITERATIONS = 600_000
 _KEY_BYTES = 32
 _SALT_BYTES = 16
 _NONCE_BYTES = 12
+_CONTENT_STEP_BYTES = 1024
 
 _SEPARATORS = re.compile(r"[^a-zа-я0-9]+")  # noqa: RUF001
 
@@ -75,9 +77,12 @@ def _encrypt_stage(
             "text": content.text,
         },
         ensure_ascii=False,
-    )
+    ).encode()
+    # GCM keeps the plaintext length. Trailing spaces hide the exact length of
+    # the content; JSON parsers ignore them.
+    padded_size = math.ceil(len(plaintext) / _CONTENT_STEP_BYTES) * _CONTENT_STEP_BYTES
     ciphertext = AESGCM(_derive_key(answers, salt, iterations)).encrypt(
-        nonce, plaintext.encode(), f"casefile:v{FORMAT_VERSION}:{number}".encode()
+        nonce, plaintext.ljust(padded_size), f"casefile:v{FORMAT_VERSION}:{number}".encode()
     )
     return EncryptedStage(salt=salt, nonce=nonce, ciphertext=ciphertext)
 
