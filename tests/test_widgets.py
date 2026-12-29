@@ -1,7 +1,6 @@
 # ruff: noqa: RUF001 - Cyrillic test data
 """The widgets, the hint and the saved progress on the generated page."""
 
-import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,7 +22,7 @@ from casefile.model import (
     Widget,
 )
 from casefile.site import render_page
-from support import FAST_ITERATIONS, Page, parse_page
+from support import FAST_ITERATIONS, Page, parse_page, storage_key
 
 RunApp = Callable[..., Any]
 Action = tuple[str, ...]
@@ -94,11 +93,6 @@ def drive(run_app: RunApp) -> Callable[..., Session]:
 
 
 Drive = Callable[..., Session]
-
-
-def storage_key(page: Page) -> str:
-    payload = page.find("script", id="payload").text
-    return f"casefile:progress:{hashlib.sha256(payload.encode()).hexdigest()}"
 
 
 def stored(*answers: str) -> str:
@@ -485,14 +479,76 @@ def test_wrong_stored_answers_start_clean(drive: Drive, page: Page) -> None:
     assert "Начать заново" not in session.states[0]["buttons"]
 
 
-def test_store_of_another_build_is_ignored(drive: Drive, page: Page) -> None:
-    old = {storage_key(build(quest_of("text", "lock", "order"))): stored(*TWO_ANSWERS)}
-    foreign = {"casefile:progress:": stored(*TWO_ANSWERS), "other": "value"}
+# Entries that this page must not touch: other pages, among them some below this
+# page and one whose path starts with the same characters, and other programs.
+OTHER_PATHS = ("/", "/quest", "/quest2/", "/quest/2/", "/quest/:2/")
+FOREIGN = {
+    f"casefile:progress:{rest}": stored(*TWO_ANSWERS)
+    for rest in ("", "old", *(f"{path}:old" for path in OTHER_PATHS))
+} | {"other": "value", "/quest/": "value", "x:casefile:progress:/quest/:old": "value"}
 
-    session = drive(page, *SOLVE_TWO, storage=old | foreign)
+
+def old_builds(count: int = 3) -> dict[str, str]:
+    pages = [build(quest_of("text", "lock", "order")) for _ in range(count)]
+    return {storage_key(page): stored(*TWO_ANSWERS) for page in pages}
+
+
+def test_stores_of_older_builds_are_ignored_and_removed(drive: Drive, page: Page) -> None:
+    session = drive(page, storage=old_builds() | FOREIGN)
 
     assert session.states[0]["title"] == "Загадка text"
-    assert session.storage == old | foreign | {storage_key(page): stored(*TWO_ANSWERS)}
+    assert session.storage == FOREIGN
+
+
+def test_current_store_survives_the_removal_of_older_builds(drive: Drive, page: Page) -> None:
+    current = {storage_key(page): stored(*TWO_ANSWERS)}
+
+    session = drive(page, storage=old_builds(1) | current | old_builds(1) | FOREIGN)
+
+    assert session.states[0]["title"] == "Загадка order"
+    assert session.storage == current | FOREIGN
+
+
+@pytest.mark.parametrize(
+    ("path", "saved_as"),
+    [
+        ("/x/", "/x/"),
+        ("/x/index.html", "/x/"),
+        ("/index.html", "/"),
+        ("/x/myindex.html", "/x/myindex.html"),
+        ("/index.html/x", "/index.html/x"),
+    ],
+)
+def test_store_belongs_to_the_path(drive: Drive, page: Page, path: str, saved_as: str) -> None:
+    storage = {storage_key(page, "/y/"): stored(*TWO_ANSWERS)}
+
+    session = drive(page, *SOLVE_TWO, storage=storage, path=path)
+
+    assert session.states[0]["title"] == "Загадка text"
+    assert session.storage == storage | {storage_key(page, saved_as): stored(*TWO_ANSWERS)}
+
+
+@pytest.mark.parametrize("broken", ["length", "key", "removeItem"])
+def test_failed_removal_does_not_break_the_page(drive: Drive, page: Page, broken: str) -> None:
+    storage = {storage_key(page): stored(*TWO_ANSWERS)} | old_builds(1)
+    restart = (("click", "Начать заново"), ("click", "Да, стереть"))
+
+    session = drive(page, *restart, *SOLVE_TWO, storage=storage, brokenStorage=[broken])
+
+    assert session.states[0]["title"] == "Загадка order"
+    assert session.states[2]["title"] == "Загадка text"
+    assert session.states[-1]["title"] == "Загадка order"
+    assert session.storage == storage
+
+
+@pytest.mark.parametrize("broken", ["length", "key"])
+def test_restart_clears_the_current_store_without_enumeration(
+    drive: Drive, page: Page, broken: str
+) -> None:
+    storage = {storage_key(page): stored(*TWO_ANSWERS)}
+    restart = (("click", "Начать заново"), ("click", "Да, стереть"))
+
+    assert drive(page, *restart, storage=storage, brokenStorage=[broken]).storage == {}
 
 
 @pytest.mark.parametrize("storage", ["missing", "blocked", "full"])
@@ -552,6 +608,22 @@ def test_restart_clears_the_progress(drive: Drive, page: Page) -> None:
     assert after["fieldVisible"]
     assert not {"Начать заново", "Да, стереть", "Отмена"} & set(after["buttons"])
     assert session.storage == {"other": "value"}
+
+
+def test_restart_removes_older_builds(drive: Drive, page: Page) -> None:
+    old = old_builds()
+
+    # Another tab can hold an older build and write its store after this page loaded.
+    session = drive(
+        page,
+        ("store", json.dumps(old)),
+        ("click", "Начать заново"),
+        ("click", "Да, стереть"),
+        storage={storage_key(page): stored(*TWO_ANSWERS)} | FOREIGN,
+    )
+
+    assert session.states[0]["title"] == "Загадка order"
+    assert session.storage == FOREIGN
 
 
 def test_restart_is_blocked_during_a_check(drive: Drive, page: Page) -> None:

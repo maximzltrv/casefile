@@ -17,7 +17,7 @@ class FakeElement {
     this.listeners = {};
     this.value = "";
     this.hidden = "hidden" in attributes;
-    this.disabled = false;
+    this.isDisabled = false;
     this.readOnly = false;
     for (const [name, value] of Object.entries(attributes)) {
       this.setAttribute(name, value ?? "");
@@ -27,6 +27,18 @@ class FakeElement {
 
   get id() {
     return this.attributes.id ?? "";
+  }
+
+  get disabled() {
+    return this.isDisabled;
+  }
+
+  // As in a browser, a disabled element loses the focus and does not get it back.
+  set disabled(value) {
+    this.isDisabled = value;
+    if (value && document.focused === this) {
+      document.focused = null;
+    }
   }
 
   get className() {
@@ -91,6 +103,10 @@ class FakeElement {
   }
 
   focus() {
+    // Without a tab index the body does not take the focus.
+    if (this === document.body) {
+      return;
+    }
     if (this.disabled || !isVisible(this)) {
       throw new Error(`cannot focus ${this.tag} ${accessibleName(this)}`);
     }
@@ -125,6 +141,12 @@ function fakeDocument(elements) {
     title: "",
     focused: null,
     root: null,
+    get body() {
+      return nodes.find((node) => node.tag === "body");
+    },
+    get activeElement() {
+      return fake.focused ?? fake.body;
+    },
     getElementById(id) {
       const found = nodes.find((node) => node.id === id);
       if (!found) {
@@ -206,7 +228,7 @@ function click(name) {
     throw new Error(`cannot click ${name}: ${found.length} found`);
   }
   document.focused = found[0];
-  found[0].listeners.click();
+  return found[0].attributes.type === "submit" ? submitForm() : found[0].listeners.click();
 }
 
 function slide(value) {
@@ -220,10 +242,15 @@ function slide(value) {
 }
 
 // Storage modes: an object with the stored items, "missing", "blocked" (every
-// access throws) or "full" (every write throws).
-function installStorage(mode) {
+// access throws) or "full" (every write throws). `broken` lists the members that
+// throw.
+function installStorage(mode, broken) {
   const items = new Map(typeof mode === "object" ? Object.entries(mode) : []);
   const storage = {
+    get length() {
+      return items.size;
+    },
+    key: (index) => [...items.keys()][index] ?? null,
     getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => {
       if (mode === "full") {
@@ -233,6 +260,13 @@ function installStorage(mode) {
     },
     removeItem: (key) => items.delete(key),
   };
+  for (const name of broken) {
+    Object.defineProperty(storage, name, {
+      get() {
+        throw new Error("synthetic storage failure");
+      },
+    });
+  }
   Object.defineProperty(globalThis, "localStorage", {
     get() {
       if (mode === "blocked") {
@@ -284,10 +318,11 @@ function installAudio(mode) {
   return log;
 }
 
-// Loads the page. The wait after a correct answer ends at once; `successes`
-// gets the state during that wait.
+// Loads the page from `path`. The wait after a correct answer ends at once;
+// `successes` gets the state during that wait.
 function loadPage({ script, elements, storage = {}, audio = "missing", ...options }) {
   fakeDocument(elements);
+  globalThis.location = { pathname: options.path ?? "/quest/" };
   if (options.restoredBusy) {
     byId("answer").readOnly = true;
     byId("submit").disabled = true;
@@ -301,7 +336,7 @@ function loadPage({ script, elements, storage = {}, audio = "missing", ...option
     };
   }
   const page = {
-    items: installStorage(storage),
+    items: installStorage(storage, options.brokenStorage ?? []),
     audio: installAudio(audio),
     successes: [],
   };
@@ -352,13 +387,19 @@ const commands = {
     return states;
   },
 
-  // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME]
-  // or ["slide", VALUE]. Returns the state after the start and after each action.
-  async drive({ actions, ...request }) {
+  // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME],
+  // ["slide", VALUE], ["focus", ID] or ["store", JSON] (another tab adds these
+  // items to the storage). Returns the state after the start and after each action.
+  // A click on the submit button submits the form. If `clickWhileChecking` is set,
+  // the player clicks that button during each decryption.
+  async drive({ actions, clickWhileChecking, ...request }) {
     const decrypting = [];
     const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
     crypto.subtle.decrypt = (...args) => {
       decrypting.push(fullSnapshot());
+      if (clickWhileChecking) {
+        click(clickWhileChecking);
+      }
       return decrypt(...args);
     };
     const page = loadPage(request);
@@ -368,6 +409,10 @@ const commands = {
     for (const [action, argument] of actions) {
       if (action === "type") {
         byId("answer").value = argument;
+      } else if (action === "focus") {
+        byId(argument).focus();
+      } else if (action === "store") {
+        Object.entries(JSON.parse(argument)).forEach(([key, value]) => page.items.set(key, value));
       } else {
         await { submit: submitForm, click, slide }[action](argument);
       }

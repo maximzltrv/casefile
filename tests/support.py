@@ -1,5 +1,6 @@
 """Shared test data and helpers."""
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -107,3 +108,9 @@ def parse_page(html: str) -> Page:
     parser.feed(html)
     parser.close()
     return parser.page
+
+
+def storage_key(page: Page, path: str = "/quest/") -> str:
+    """Return the ``localStorage`` key of a page that a host serves at the path."""
+    payload = page.find("script", id="payload").text
+    return f"casefile:progress:{path}:{hashlib.sha256(payload.encode()).hexdigest()}"

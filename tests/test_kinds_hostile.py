@@ -1,7 +1,6 @@
 # ruff: noqa: RUF001 - Cyrillic test data
 """Puzzle kinds from the TOML definition to the final message, and hostile input."""
 
-import hashlib
 import json
 import os
 import subprocess
@@ -17,7 +16,7 @@ from casefile.kinds import NOTES
 from casefile.loader import load_quest, parse_quest
 from casefile.model import LockWidget, OrderWidget, Puzzle, Quest
 from casefile.site import render_page
-from support import EXAMPLE, FAST_ITERATIONS, Page, parse_page
+from support import EXAMPLE, FAST_ITERATIONS, Page, parse_page, storage_key
 
 RunApp = Callable[..., Any]
 Action = tuple[str, ...]
@@ -36,11 +35,6 @@ def definition(*puzzles: dict[str, Any]) -> dict[str, Any]:
 
 def build(quest: Quest) -> Page:
     return parse_page(render_page(quest, iterations=FAST_ITERATIONS))
-
-
-def storage_key(page: Page) -> str:
-    payload = page.find("script", id="payload").text
-    return f"casefile:progress:{hashlib.sha256(payload.encode()).hexdigest()}"
 
 
 def drive(run_app: RunApp, page: Page, *actions: Action, **options: object) -> dict[str, Any]:

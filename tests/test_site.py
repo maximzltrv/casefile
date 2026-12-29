@@ -139,7 +139,6 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
         "sessionStorage",
         "indexedDB",
         "cookie",
-        "location",
         "history",
         "console",
         "<!--",
@@ -147,6 +146,11 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
 )
 def test_script_avoids(page: Page, forbidden: str) -> None:
     assert forbidden not in page.script
+
+
+def test_script_only_reads_the_path_of_the_url(page: Page) -> None:
+    # As a function argument. An assignment would open another page.
+    assert re.findall(r".location.*", page.script) == ["(location.pathname), digest);"]
 
 
 def test_script_reaches_the_storage_in_one_place_only(page: Page) -> None:

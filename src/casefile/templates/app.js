@@ -120,11 +120,18 @@ function moveItem(items, index, step) {
 
 // Saved progress: the accepted answers in normalized form.
 
-// The key depends on the payload, so a rebuilt quest does not see old answers.
-async function progressKey(payloadText) {
+// All pages of an origin share one store, so the keys of this page start with its
+// path. A host serves the same page with and without the file name.
+function progressPrefix(pathname) {
+  return `casefile:progress:${pathname.replace(/\/index\.html$/, "/")}:`;
+}
+
+// The rest of the key depends on the payload, so a rebuilt quest does not see old
+// answers.
+async function payloadDigest(payloadText) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payloadText));
   const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
-  return `casefile:progress:${hex.join("")}`;
+  return hex.join("");
 }
 
 // Returns no answers if the stored text is not something that this page wrote.
@@ -146,7 +153,9 @@ function parseProgress(text, limit) {
 
 // localStorage can be absent, blocked or full. The quest then continues from
 // memory.
-function createProgressStore(key) {
+function createProgressStore(prefix, digest) {
+  const key = prefix + digest;
+
   function attempt(operation) {
     try {
       return operation(globalThis.localStorage);
@@ -154,10 +163,29 @@ function createProgressStore(key) {
       return null;
     }
   }
+
+  // A digest holds no colon. A longer rest belongs to another page whose path
+  // continues with a colon.
+  function isOlderBuild(name) {
+    return name.startsWith(prefix) && name !== key && !name.slice(prefix.length).includes(":");
+  }
+
+  function removeOlderBuilds() {
+    attempt((storage) => {
+      // A removal changes the indexes, so read all names first.
+      const names = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+      names.filter(isOlderBuild).forEach((name) => storage.removeItem(name));
+    });
+  }
+
   return {
+    removeOlderBuilds,
     load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
     save: (answers) => attempt((storage) => storage.setItem(key, JSON.stringify({ answers }))),
-    clear: () => attempt((storage) => storage.removeItem(key)),
+    clear: () => {
+      attempt((storage) => storage.removeItem(key));
+      removeOlderBuilds();
+    },
   };
 }
 
@@ -537,7 +565,9 @@ async function startQuest() {
   // Returns the first unsolved puzzle, or the final message.
   async function restoreProgress() {
     try {
-      store = createProgressStore(await progressKey(payloadText));
+      const digest = await payloadDigest(payloadText);
+      store = createProgressStore(progressPrefix(location.pathname), digest);
+      store.removeOlderBuilds();
       const saved = store.load(payload.stages.length);
       if (saved.length > 0) {
         showMessage("Восстанавливаем прогресс…");
