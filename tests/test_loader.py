@@ -65,10 +65,6 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q["puzzle"][1].pop("title"), "puzzle 2: 'title' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("text"), "puzzle 2: 'text' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("answer"), "puzzle 2: 'answer' must be a non-empty string"),
-        (
-            lambda q: q["puzzle"][0].update(answer="!? 東"),
-            "puzzle 1: 'answer' has no letters a-z, а-я or digits",
-        ),
         (lambda q: q.pop("final"), "final: a table is required"),
         (lambda q: q.update(final=SECRET), "final: a table is required"),
         (
@@ -89,6 +85,66 @@ def test_invalid_definition(change: Callable[[dict[str, Any]], object], message:
     assert str(caught.value) == message
 
 
+def with_answer(answer: str) -> dict[str, Any]:
+    data = copy.deepcopy(VALID)
+    data["puzzle"][1]["answer"] = answer
+    return data
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["AZaz09", "АЯаяЁё", "  два   слова ", "кот cat", "42", "дом2 b2"],
+)
+def test_valid_answer_is_kept_as_written(answer: str) -> None:
+    assert parse_quest(with_answer(answer)).puzzles[1].answer == answer
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "тайна!",
+        "кто-то",
+        "два\tслова",
+        "два\nслова",
+        "тайна\n",
+        "два\u00a0слова",
+        "и\u0306од",
+        "їжак",
+        "ѐж",
+        "café",
+        "ﬁn",
+        "\u212a",
+        "５",
+        "٣",
+        "東",
+        "!?",
+        "@",
+        "[",
+        "`",
+        "{",
+        "/",
+        ":",
+        "\u040f",
+        "\u0450",
+    ],
+)
+def test_answer_with_other_characters_is_rejected(answer: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_answer(answer))
+
+    assert str(caught.value) == (
+        "puzzle 2: 'answer' can hold only Latin letters, Russian letters, digits 0-9 and spaces"
+    )
+
+
+@pytest.mark.parametrize("answer", ["cтол", "стoл", "два cлова", "Ёx", "a1б"])
+def test_answer_with_mixed_alphabets_in_one_word_is_rejected(answer: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_answer(answer))
+
+    assert str(caught.value) == "puzzle 2: 'answer' mixes Latin and Cyrillic letters in one word"
+
+
 @pytest.mark.parametrize(
     ("content", "message"),
     [
@@ -96,8 +152,17 @@ def test_invalid_definition(change: Callable[[dict[str, Any]], object], message:
         (f'title = """{SECRET}'.encode(), "not a valid TOML file (at end of document)"),
         (b'title = "\xff"', "not a valid TOML file"),
         (b"title = " + b"1" * 5000, "not a valid TOML file"),
+        (b"title = " + b"[" * 5000 + b"]" * 5000, "not a valid TOML file"),
+        (b"title = " + b"{a = " * 5000 + b"1" + b"}" * 5000, "not a valid TOML file"),
     ],
-    ids=["syntax", "unterminated", "encoding", "oversized-integer"],
+    ids=[
+        "syntax",
+        "unterminated",
+        "encoding",
+        "oversized-integer",
+        "nested-arrays",
+        "nested-inline-tables",
+    ],
 )
 def test_invalid_toml(tmp_path: Path, content: bytes, message: str) -> None:
     path = tmp_path / "quest.toml"

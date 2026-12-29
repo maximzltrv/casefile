@@ -10,10 +10,15 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
-from casefile.crypto import normalize_answer
 from casefile.model import FinalMessage, Puzzle, Quest
 
 _TOML_ERROR_POSITION = re.compile(r"\(at (line \d+, column \d+|end of document)\)$")
+
+# Only characters that every Unicode version maps the same way may reach the key
+# derivation: the browser can ship other Unicode tables than the build machine.
+_ANSWER = re.compile(r"[A-Za-zА-Яа-яЁё0-9 ]+")  # noqa: RUF001
+_LATIN = re.compile(r"[A-Za-z]")
+_CYRILLIC = re.compile(r"[А-Яа-яЁё]")  # noqa: RUF001
 
 
 class QuestError(ValueError):
@@ -31,8 +36,9 @@ def load_quest(path: Path) -> Quest:
         try:
             data = tomllib.load(file)
         # ValueError covers TOMLDecodeError, UnicodeDecodeError and oversized
-        # integers. The original message can quote the file, so drop it.
-        except ValueError as error:
+        # integers; deep nesting exhausts the recursive parser. The original
+        # message can quote the file, so drop it.
+        except (ValueError, RecursionError) as error:
             position = _TOML_ERROR_POSITION.search(str(error))
             suffix = f" (at {position[1]})" if position else ""
             raise QuestError(f"not a valid TOML file{suffix}") from None
@@ -64,14 +70,24 @@ def parse_quest(data: Mapping[str, object]) -> Quest:
 
 def _parse_puzzle(data: object, where: str) -> Puzzle:
     table = _table(data, ("title", "text", "answer"), where)
-    puzzle = Puzzle(
+    return Puzzle(
         title=_text(table, "title", where),
         text=_text(table, "text", where),
-        answer=_text(table, "answer", where),
+        answer=_answer(table, where),
     )
-    if not normalize_answer(puzzle.answer):
-        raise QuestError(f"{where}: 'answer' has no letters a-z, а-я or digits")  # noqa: RUF001
-    return puzzle
+
+
+def _answer(table: Mapping[str, object], where: str) -> str:
+    # A valid answer cannot be empty after normalization: it holds at least one
+    # letter or digit.
+    answer = _text(table, "answer", where)
+    if not _ANSWER.fullmatch(answer):
+        raise QuestError(
+            f"{where}: 'answer' can hold only Latin letters, Russian letters, digits 0-9 and spaces"
+        )
+    if any(_LATIN.search(word) and _CYRILLIC.search(word) for word in answer.split()):
+        raise QuestError(f"{where}: 'answer' mixes Latin and Cyrillic letters in one word")
+    return answer
 
 
 def _parse_final(data: object) -> FinalMessage:
