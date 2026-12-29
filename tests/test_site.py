@@ -31,7 +31,11 @@ def test_payload(page: Page) -> None:
         "version": 1,
         "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": FAST_ITERATIONS},
         "title": QUEST.title,
-        "first": {"title": QUEST.puzzles[0].title, "text": QUEST.puzzles[0].text},
+        "first": {
+            "kind": "puzzle",
+            "title": QUEST.puzzles[0].title,
+            "text": QUEST.puzzles[0].text,
+        },
     }
     assert len(stages) == 3
     for stage in stages:

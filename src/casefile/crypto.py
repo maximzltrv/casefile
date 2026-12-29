@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
+from casefile.content import content_to_json
 from casefile.model import FinalMessage, Puzzle, Quest
 
 FORMAT_VERSION = 1
@@ -70,14 +71,7 @@ def _encrypt_stage(
 ) -> EncryptedStage:
     salt = os.urandom(_SALT_BYTES)
     nonce = os.urandom(_NONCE_BYTES)
-    plaintext = json.dumps(
-        {
-            "kind": "puzzle" if isinstance(content, Puzzle) else "final",
-            "title": content.title,
-            "text": content.text,
-        },
-        ensure_ascii=False,
-    ).encode()
+    plaintext = json.dumps(content_to_json(content), ensure_ascii=False).encode()
     # GCM keeps the plaintext length. Trailing spaces hide the exact length of
     # the content; JSON parsers ignore them.
     padded_size = math.ceil(len(plaintext) / _CONTENT_STEP_BYTES) * _CONTENT_STEP_BYTES

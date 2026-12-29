@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from casefile.loader import QuestError, load_quest, parse_quest
+from casefile.model import CipherWidget, LockWidget, LogicWidget, MelodyWidget, OrderWidget
 from support import EXAMPLE
 
 SECRET = "тайна"
@@ -24,13 +25,17 @@ VALID: dict[str, Any] = {
 def test_load_example() -> None:
     quest = load_quest(EXAMPLE)
 
-    assert quest.title == "Дело о пропавшем ключе"
-    assert [puzzle.title for puzzle in quest.puzzles] == [
-        "Записка",
-        "Кладовая",
-        "Журнал смотрителя",
+    assert quest.title == "Дело о новогоднем ключе"
+    assert [type(puzzle.widget) for puzzle in quest.puzzles] == [
+        CipherWidget,
+        LogicWidget,
+        LockWidget,
+        MelodyWidget,
+        OrderWidget,
+        type(None),
     ]
-    assert quest.puzzles[2].answer == "Клён"
+    assert all(puzzle.hint for puzzle in quest.puzzles)
+    assert len(quest.puzzles[-1].answer.split()) > 2
     assert quest.final.title == "Дело закрыто"
 
 
@@ -60,11 +65,14 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q["puzzle"].append(SECRET), "puzzle 3: a table is required"),
         (
             lambda q: q["puzzle"][1].update({SECRET: 1}),
-            "puzzle 2: unknown key; allowed keys: title, text, answer",
+            "puzzle 2: unknown key; allowed keys: title, text, kind, hint, answer,"
+            " cipher, logic, lock, melody, order",
         ),
         (lambda q: q["puzzle"][1].pop("title"), "puzzle 2: 'title' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("text"), "puzzle 2: 'text' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("answer"), "puzzle 2: 'answer' must be a non-empty string"),
+        (lambda q: q["puzzle"][1].update(hint=" "), "puzzle 2: 'hint' must be a non-empty string"),
+        (lambda q: q["puzzle"][1].update(hint=1), "puzzle 2: 'hint' must be a non-empty string"),
         (lambda q: q.pop("final"), "final: a table is required"),
         (lambda q: q.update(final=SECRET), "final: a table is required"),
         (

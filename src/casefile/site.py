@@ -6,6 +6,7 @@ from hashlib import sha256
 from importlib.resources import files
 from string import Template
 
+from casefile.content import content_to_json
 from casefile.crypto import FORMAT_VERSION, PBKDF2_ITERATIONS, encrypt_quest
 from casefile.model import Quest
 
@@ -43,12 +44,11 @@ def render_page(quest: Quest, *, iterations: int = PBKDF2_ITERATIONS) -> str:
 
 
 def _build_payload(quest: Quest, iterations: int) -> dict[str, object]:
-    first = quest.puzzles[0]
     return {
         "version": FORMAT_VERSION,
         "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": iterations},
         "title": quest.title,
-        "first": {"title": first.title, "text": first.text},
+        "first": content_to_json(quest.puzzles[0]),
         "stages": [
             {
                 "salt": b64encode(stage.salt).decode(),
