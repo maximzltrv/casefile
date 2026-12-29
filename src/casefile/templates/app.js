@@ -523,7 +523,16 @@ async function startQuest() {
     restartYes.disabled = busy;
   }
 
+  // The busy state disables the button, and a disabled button loses the focus. If
+  // the player moved the focus during the check, it stays there.
+  function returnFocus(control) {
+    if (document.activeElement === document.body) {
+      control.focus();
+    }
+  }
+
   async function checkAnswer() {
+    const focused = document.activeElement;
     const entered = readAnswer();
     if (entered === null) {
       showMessage("Сначала сыграйте все ноты", "wrong");
@@ -559,6 +568,7 @@ async function startQuest() {
       );
     } finally {
       setBusy(false);
+      returnFocus(focused);
     }
   }
 

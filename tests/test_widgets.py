@@ -29,6 +29,7 @@ Action = tuple[str, ...]
 State = dict[str, Any]
 
 SUBMIT = ("submit",)
+PRESS_SUBMIT = ("click", "Проверить")
 MARKUP = '<img src=x onerror="x">'
 HTTPS_MESSAGE = "Не удалось проверить ответ. Откройте страницу по HTTPS в современном браузере."
 
@@ -155,6 +156,56 @@ def test_success_state(drive: Drive) -> None:
     assert (after["message"], after["messageState"], after["cardState"]) == ("", "", "")
     assert after["focused"] == "stage-title"
     assert after["title"] == "Загадка lock"
+
+
+@pytest.mark.parametrize("name", ["submit", "answer"])
+def test_wrong_text_answer_returns_the_focus(drive: Drive, name: str) -> None:
+    submit = {"submit": PRESS_SUBMIT, "answer": SUBMIT}[name]
+
+    session = drive(build(quest_of("text")), ("focus", name), ("type", "мимо"), submit)
+
+    (checking,) = session.decrypting
+    # Only a disabled control loses the focus; the read-only field keeps it.
+    assert checking["focused"] == (None if name == "submit" else name)
+    assert session.states[-1]["message"] == "Неверно"
+    assert session.states[-1]["focused"] == name
+
+
+@pytest.mark.parametrize("kind", ["lock", "melody", "order"])
+def test_wrong_widget_answer_returns_the_focus(drive: Drive, kind: str) -> None:
+    wrong = {"melody": [("click", "Колокольчик 1")] * 3}.get(kind, [])
+
+    session = drive(build(quest_of(kind)), *wrong, PRESS_SUBMIT)
+
+    assert session.decrypting[0]["focused"] is None
+    assert session.states[-1]["message"] == "Неверно"
+    assert session.states[-1]["focused"] == "submit"
+
+
+def test_incomplete_melody_keeps_the_focus(drive: Drive) -> None:
+    session = drive(build(quest_of("melody")), PRESS_SUBMIT)
+
+    assert session.states[-1]["message"] == "Сначала сыграйте все ноты"
+    assert session.states[-1]["focused"] == "submit"
+
+
+def test_failed_check_returns_the_focus(drive: Drive) -> None:
+    session = drive(build(quest_of("text")), ("type", "мимо"), PRESS_SUBMIT, brokenDecrypt=True)
+
+    assert session.states[-1]["message"] == HTTPS_MESSAGE
+    assert session.states[-1]["focused"] == "submit"
+
+
+def test_focus_that_moves_during_a_check_stays(drive: Drive) -> None:
+    session = drive(
+        build(quest_of("text", hint="Совет")),
+        ("type", "мимо"),
+        PRESS_SUBMIT,
+        clickWhileChecking="Подсказка",
+    )
+
+    assert session.states[-1]["message"] == "Неверно"
+    assert session.states[-1]["focused"] == "hint-button"
 
 
 # The widgets one by one.
