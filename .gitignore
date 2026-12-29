@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+.env
+
+# Project is poetry-managed; ignore stray uv lock files
+uv.lock
+
+# Private quest content (puzzles, answers, final message) - never committed in clear text
+content/
+
+# Local working notes
+PROJECT_CONTEXT.md
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
