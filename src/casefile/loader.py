@@ -46,7 +46,11 @@ _WORD = re.compile(r"[A-Za-z]+|[А-Яа-яЁё]+")  # noqa: RUF001
 # take ten characters and more.
 _MAX_GRID_LABEL = 24
 _MAX_GLYPH = 12
-_MAX_BELL_LABEL = 8
+_MAX_WRITTEN_GLYPH = 3
+_MAX_BELL_LABEL = 4
+
+# They select the text form or the emoji form of a character and are invisible.
+_VARIATION_SELECTORS = re.compile("[\ufe0e\ufe0f]")
 
 
 class QuestError(ValueError):
@@ -180,7 +184,7 @@ def _parse_lock(data: object, where: str) -> tuple[Widget, str]:
         for number, entry in enumerate(entries, start=1)
     )
     for key, values in (
-        ("glyph", {symbol.glyph.strip() for symbol in symbols}),
+        ("glyph", {_VARIATION_SELECTORS.sub("", symbol.glyph).strip() for symbol in symbols}),
         ("name", {normalize_answer(symbol.name) for symbol in symbols}),
     ):
         if len(values) < len(symbols):
@@ -194,6 +198,10 @@ def _parse_lock(data: object, where: str) -> tuple[Widget, str]:
         or not all(name in names for name in combination)
     ):
         raise QuestError(f"{where}: 'combination' must be a list of 3 to 6 names from 'symbols'")
+    if set(combination) == {names[0]}:
+        raise QuestError(
+            f"{where}: 'combination' must not hold only the first symbol: every dial starts at it"
+        )
     return LockWidget(symbols=symbols, dials=len(combination)), " ".join(combination)
 
 
@@ -202,6 +210,11 @@ def _parse_symbol(data: object, where: str) -> LockSymbol:
     glyph = _text(table, "glyph", where)
     if len(glyph) > _MAX_GLYPH:
         raise QuestError(f"{where}: 'glyph' can hold at most {_MAX_GLYPH} characters")
+    if len(glyph) > _MAX_WRITTEN_GLYPH and any(map(str.isalnum, glyph)):
+        raise QuestError(
+            f"{where}: 'glyph' with a letter or a digit can hold"
+            f" at most {_MAX_WRITTEN_GLYPH} characters"
+        )
     name = _text(table, "name", where)
     if not _WORD.fullmatch(name):
         raise QuestError(f"{where}: 'name' must be one word of only Latin or only Russian letters")

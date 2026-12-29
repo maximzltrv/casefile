@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import asdict
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ import pytest
 from casefile.content import content_to_json
 from casefile.crypto import normalize_answer
 from casefile.kinds import holds_letters, shift_letters, shuffle_items
-from casefile.loader import QuestError, parse_quest
+from casefile.loader import QuestError, load_quest, parse_quest
 from casefile.model import (
     CipherWidget,
     LockWidget,
@@ -24,7 +25,7 @@ from casefile.model import (
     Quest,
 )
 from casefile.site import render_page
-from support import FAST_ITERATIONS, Page, parse_page
+from support import EXAMPLE, FAST_ITERATIONS, Page, parse_page
 
 RunApp = Callable[..., Any]
 Change = Callable[[dict[str, Any]], object]
@@ -151,8 +152,12 @@ def test_order_answer_restores_the_written_order() -> None:
             "lock",
             {"symbols": [{"glyph": g, "name": g} for g in "abcdefgh"], "combination": [*"abh"]},
         ),
-        ("lock", {"symbols": [*SYMBOLS, {"glyph": "г" * 12, "name": "word"}]}),
-        ("melody", {"notes": ["си"] * 16, "labels": ["а" * 8] * 8}),
+        ("lock", {"combination": ["Снежинка", "Снежинка", "Ёлка"]}),
+        *(
+            ("lock", {"symbols": [*SYMBOLS, {"glyph": glyph, "name": "word"}]})
+            for glyph in ("Щит", "123", "1\ufe0f\u20e3", "🎄" * 12)
+        ),
+        ("melody", {"notes": ["си"] * 16, "labels": ["а" * 4] * 8}),
         ("order", {"items": list("абв")}),
         ("order", {"items": list("абвгдежз")}),
     ],
@@ -231,7 +236,9 @@ CLUES = "'clues' must be a list of one or more non-empty strings"
 COMBINATION = "'combination' must be a list of 3 to 6 names from 'symbols'"
 SYMBOL_COUNT = "'symbols' must be a list of 3 to 8 tables"
 NOTES = "'notes' must be a list of 3 to 16 notes from: до ре ми фа соль ля си до2"
-LABELS = "'labels' must be a list of 8 non-empty strings of at most 8 characters"
+LABELS = "'labels' must be a list of 8 non-empty strings of at most 4 characters"
+OPEN_LOCK = "'combination' must not hold only the first symbol: every dial starts at it"
+WRITTEN_GLYPH = "'glyph' with a letter or a digit can hold at most 3 characters"
 ORDER = "'items' must be a list of 3 to 8 different non-empty strings"
 
 
@@ -307,6 +314,7 @@ ORDER = "'items' must be a list of 3 to 8 different non-empty strings"
                 ["Ёлка", "Ёлка", ["Ёлка"]],
             )
         ),
+        *(("lock", {"combination": ["Снежинка"] * count}, OPEN_LOCK) for count in (3, 6)),
         *(
             ("melody", {"notes": value}, NOTES)
             for value in (
@@ -321,7 +329,7 @@ ORDER = "'items' must be a list of 3 to 8 different non-empty strings"
         ),
         *(
             ("melody", {"labels": value}, LABELS)
-            for value in (None, "12345678", ["1"] * 7, ["1"] * 9, ["1"] * 7 + [" "], ["а" * 9] * 8)
+            for value in (None, "12345678", ["1"] * 7, ["1"] * 9, ["1"] * 7 + [" "], ["а" * 5] * 8)
         ),
         *(
             ("order", {"items": value}, ORDER)
@@ -350,7 +358,11 @@ def test_invalid_parameters(kind: str, parameters: dict[str, Any], message: str)
             ", symbol 4: unknown key; allowed keys: glyph, name",
         ),
         ({"name": "б"}, ", symbol 4: 'glyph' must be a non-empty string"),
-        ({"glyph": "а" * 13, "name": "б"}, ", symbol 4: 'glyph' can hold at most 12 characters"),
+        ({"glyph": "🎄" * 13, "name": "б"}, ", symbol 4: 'glyph' can hold at most 12 characters"),
+        *(
+            ({"glyph": glyph, "name": "б"}, f", symbol 4: {WRITTEN_GLYPH}")
+            for glyph in ("ключ", "1234", "⭐⭐⭐7", "д" * 12)
+        ),
         ({"glyph": "а"}, ", symbol 4: 'name' must be a non-empty string"),
         *(
             (
@@ -359,7 +371,10 @@ def test_invalid_parameters(kind: str, parameters: dict[str, Any], message: str)
             )
             for name in ("два слова", "дом2", "кот!", "кoт", "ёж ", "їжак")
         ),
-        ({"glyph": " ⭐", "name": "б"}, ": every symbol needs a different 'glyph'"),
+        *(
+            ({"glyph": glyph, "name": "б"}, ": every symbol needs a different 'glyph'")
+            for glyph in (" ⭐", "⭐\ufe0f", "⭐\ufe0e", " \ufe0f⭐", "❄", "❄\ufe0e")
+        ),
         ({"glyph": "а", "name": "Звезда"}, ": every symbol needs a different 'name'"),
         ({"glyph": "а", "name": "елка"}, ": every symbol needs a different 'name'"),
     ],
@@ -368,6 +383,33 @@ def test_invalid_symbol(symbol: object, message: str) -> None:
     table = puzzle_table("lock", symbols=[*SYMBOLS, symbol])
 
     assert error_of(table) == f"puzzle 2, lock{message}"
+
+
+# The example shows the patterns that the README recommends.
+
+
+def test_example_combination_is_not_a_run_of_neighbors() -> None:
+    (puzzle,) = (p for p in load_quest(EXAMPLE).puzzles if isinstance(p.widget, LockWidget))
+    assert isinstance(puzzle.widget, LockWidget)
+    names = [symbol.name for symbol in puzzle.widget.symbols]
+    places = [names.index(name) for name in puzzle.answer.split()]
+
+    steps = {(after - before) % len(names) for before, after in pairwise(places)}
+    # The dials turn in both directions and wrap around.
+    assert steps.isdisjoint({0, 1, len(names) - 1})
+
+
+def test_example_ends_with_a_strong_answer() -> None:
+    quest = load_quest(EXAMPLE)
+    *_, last = quest.puzzles
+    words = set(normalize_answer(last.answer).split())
+    texts = [quest.title, quest.final.title, quest.final.text]
+    for puzzle in quest.puzzles:
+        texts += [puzzle.title, puzzle.text, puzzle.hint or "", repr(asdict(puzzle)["widget"])]
+
+    assert last.widget is None
+    assert len(words) >= 4
+    assert words.isdisjoint(normalize_answer(" ".join(texts)).split())
 
 
 # Letter shift and shuffling.
