@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -13,7 +14,7 @@ import pytest
 
 from casefile.crypto import normalize_answer
 from casefile.kinds import NOTES
-from casefile.loader import load_quest, parse_quest
+from casefile.loader import QuestError, load_quest, parse_quest
 from casefile.model import LockWidget, OrderWidget, Puzzle, Quest
 from casefile.site import render_page
 from support import EXAMPLE, FAST_ITERATIONS, Page, parse_page, storage_key
@@ -213,3 +214,85 @@ def test_cli_error_for_a_kind_with_ascii_streams(tmp_path: Path) -> None:
     assert SECRET not in error
     assert SECRET.encode("unicode_escape").decode() not in error
     assert not out.exists()
+
+
+# The place of the saved progress.
+
+OLD = '{"answers":["ответ"]}'
+
+
+def progress_key(path: str, build_name: str = "0" * 64) -> str:
+    return f"casefile:progress:{path}:{build_name}"
+
+
+@pytest.mark.parametrize(
+    ("path", "neighbors"),
+    [
+        ("/", ["/x/", "/index.html.bak/", "/:/"]),
+        ("/x", ["/x/", "/x:y", "/x:y/", "/x::"]),
+        ("/x:y/", ["/x", "/x:y", "/x:y/:"]),
+        ("/index.html.bak/", ["/", "/index.html"]),
+        ("/%D1%91%3A/", ["/ё:/", "/%D1%91%3A"]),
+    ],
+)
+def test_removal_stays_within_the_path(run_app: RunApp, path: str, neighbors: list[str]) -> None:
+    page = build(parse_quest(definition({"answer": "ответ"}, {"answer": "второй"})))
+    current = {storage_key(page, path): OLD}
+    others = {progress_key(neighbor): OLD for neighbor in neighbors}
+    restart = (("click", "Начать заново"), ("click", "Да, стереть"))
+
+    result = drive(run_app, page, storage=current | others | {progress_key(path): OLD}, path=path)
+    assert result["states"][0]["title"] == "Загадка 2"
+    assert result["storage"] == current | others
+
+    result = drive(run_app, page, *restart, storage=current | others, path=path)
+    assert result["storage"] == others
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [["getItem"], ["setItem"], ["length", "key", "getItem", "setItem", "removeItem"]],
+    ids=["getItem", "setItem", "all"],
+)
+def test_quest_continues_from_memory_if_the_store_throws(
+    run_app: RunApp, broken: list[str]
+) -> None:
+    page = build(parse_quest(definition({"answer": "ответ"}, {"answer": "второй"})))
+    solve = [("type", "ответ"), SUBMIT]
+    restart = [("click", "Начать заново"), ("click", "Да, стереть")]
+
+    result = drive(run_app, page, *solve, *restart, *solve, brokenStorage=broken)
+
+    titles = [state["title"] for state in result["states"]]
+    assert titles[2::2] == ["Загадка 2", "Загадка 1", "Загадка 2"]
+
+
+# Limits of the lock and the look that only the style sheet gives.
+
+
+@pytest.mark.parametrize("dials", [3, 4, 5, 6])
+def test_only_the_first_symbol_makes_an_open_lock(dials: int) -> None:
+    symbols = [{"glyph": str(number), "name": name} for number, name in enumerate(["а", "б", "в"])]
+
+    def parse(name: str) -> Quest:
+        lock = {"symbols": symbols, "combination": [name] * dials}
+        return parse_quest(definition({"kind": "lock", "lock": lock}))
+
+    with pytest.raises(QuestError, match="must not hold only the first symbol"):
+        parse("а")
+    assert parse("б").puzzles[0].answer.split() == ["б"] * dials
+
+
+def test_style_keeps_labels_whole_row_names_in_view_and_restart_buttons_apart() -> None:
+    style = build(parse_quest(definition({"answer": "ответ"}))).find("style").text
+    rules = dict(re.findall(r"^([^\s@/][^{}]*) {([^}]*)}", style, re.MULTILINE))
+
+    # The body breaks long words anywhere; a glyph and a bell must not inherit that.
+    assert "overflow-wrap: anywhere;" in rules["body"]
+    assert "overflow-wrap: normal;" in rules[".glyph"]
+    assert "overflow-wrap: normal;" in rules[".bell"]
+    # Without its own background a sticky name mixes with the cells below it.
+    assert "position: sticky;" in rules["tr > :first-child"]
+    assert "background: var(--paper);" in rules["tr > :first-child"]
+    assert "background: var(--red);" in rules["#restart #restart-yes"]
+    assert "background: var(--night);" in rules["#restart button"]
