@@ -136,7 +136,6 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
         "sendBeacon",
         "WebSocket",
         "import(",
-        "localStorage",
         "sessionStorage",
         "indexedDB",
         "cookie",
@@ -148,3 +147,33 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
 )
 def test_script_avoids(page: Page, forbidden: str) -> None:
     assert forbidden not in page.script
+
+
+def test_script_reaches_the_storage_in_one_place_only(page: Page) -> None:
+    assert page.script.count("globalThis.localStorage") == 1
+    assert not re.search(r"(?<!globalThis\.)localStorage[.\[]", page.script)
+
+
+def test_reduced_motion_stops_every_animation(page: Page) -> None:
+    style = page.find("style").text
+    normal, reduced = style.split("@media (prefers-reduced-motion: reduce)")
+    animated = re.findall(r"([^{}]*){[^{}]*\banimation: ", normal)
+
+    assert [selector.split() for selector in animated] == [
+        [".snow::before,", ".snow::after"],
+        [".lamps"],
+        ["#card.solved"],
+    ]
+    assert re.search(r"\.snow {\s*display: none;", reduced)
+    assert re.search(r"\.lamps,\s*#card\.solved {\s*animation: none;", reduced)
+
+
+def test_every_control_is_large_enough_for_touch(page: Page) -> None:
+    style = page.find("style").text
+    rules = dict(re.findall(r"^(\S+) {([^}]*)}", style, re.MULTILINE))
+
+    # 2.75rem are 44 CSS pixels at the default font size.
+    assert "min-width: 2.75rem;" in rules["button"]
+    assert "min-height: 2.75rem;" in rules["button"]
+    assert "min-height: 2.75rem;" in rules["#answer"]
+    assert "height: 2.75rem;" in re.findall(r"^\.shift input {([^}]*)}", style, re.MULTILINE)[0]

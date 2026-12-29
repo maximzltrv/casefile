@@ -1,38 +1,459 @@
+/* Night sky, paper card, gold accents. System fonts and gradients only: the
+   page must not request any file. */
+
+:root {
+  color-scheme: light;
+  --night: #0b1733;
+  --gold: #f4c95d;
+  --paper: #fbf4e4;
+  --ink: #2a2118;
+  --muted: #6b5a45;
+  --line: #8f7a5c;
+  --green: #1d5a3c;
+  --red: #a3211c;
+}
+
+html {
+  background: var(--night);
+}
+
 body {
   margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(var(--night), #1c3564);
+  color: #eef3ff;
   font: 1.125rem/1.5 system-ui, sans-serif;
   overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Two layers of dots. Only transform changes, so a phone does not repaint. */
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow::before,
+.snow::after {
+  content: "";
+  position: absolute;
+  inset: -240px 0 0;
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 2px, transparent 3px),
+    radial-gradient(circle at 130px 90px, #fff 1.5px, transparent 2.5px),
+    radial-gradient(circle at 80px 170px, #fff 2.5px, transparent 3.5px),
+    radial-gradient(circle at 200px 210px, #fff 1.5px, transparent 2.5px);
+  background-size: 240px 240px;
+  opacity: 0.7;
+  animation: snowfall 14s linear infinite;
+}
+
+.snow::after {
+  background-position: 110px 60px;
+  opacity: 0.35;
+  animation-duration: 24s;
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(240px);
+  }
+}
+
+.garland {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.garland path {
+  fill: none;
+  stroke: #3f6b4f;
+  stroke-width: 1.5;
+}
+
+.lamps {
+  fill: var(--gold);
+  animation: twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.lamps-red {
+  fill: #ff6b5e;
+  animation-delay: -0.6s;
+}
+
+.lamps-green {
+  fill: #5fd38d;
+  animation-delay: -1.2s;
+}
+
+.lamps-blue {
+  fill: #7db7ff;
+  animation-delay: -1.8s;
+}
+
+@keyframes twinkle {
+  to {
+    opacity: 0.35;
+  }
 }
 
 main {
+  position: relative;
+  box-sizing: border-box;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 0.5rem 0.75rem 2rem;
+}
+
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.25;
+}
+
+h1 {
+  margin: 0.5rem 0 1rem;
+  color: var(--gold);
+  font-size: 1.625rem;
+  text-align: center;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
 }
 
 h2:focus {
   outline: none;
 }
 
+#card {
+  padding: 1.25rem 1rem;
+  border-top: 4px solid var(--gold);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
+  color: var(--ink);
+}
+
+#card.solved {
+  box-shadow: 0 0 0 4px var(--gold);
+  animation: glow 1.2s ease-out;
+}
+
+@keyframes glow {
+  40% {
+    box-shadow: 0 0 2.5rem 0.75rem var(--gold);
+  }
+}
+
+#step {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 #stage-text {
+  margin: 0 0 1rem;
   white-space: pre-wrap;
+}
+
+#widget:not(:empty) {
+  margin-bottom: 1rem;
 }
 
 label,
 input,
 button {
-  display: block;
   box-sizing: border-box;
-  width: 100%;
   font: inherit;
 }
 
-input,
+label,
+#answer,
+#submit {
+  display: block;
+  width: 100%;
+}
+
 button {
-  margin-top: 0.5rem;
-  padding: 0.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  /* No zoom on a double tap. */
+  touch-action: manipulation;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #2f6fd6;
+  outline-offset: 2px;
+}
+
+#answer {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+#submit {
+  margin-top: 0.75rem;
+  padding: 0.625rem;
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+.secondary {
+  padding: 0.25rem 1rem;
+  background: transparent;
 }
 
 #message {
   min-height: 1.5em;
+  margin: 0.75rem 0;
+}
+
+#message.wrong {
+  color: var(--red);
+  font-weight: 600;
+}
+
+#message.right {
+  color: var(--green);
+  font-weight: 600;
+}
+
+#hint {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-left: 4px solid var(--gold);
+  background: #f3e6c8;
+  white-space: pre-wrap;
+}
+
+#restart {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+#restart button {
+  padding: 0.25rem 1rem;
+  border-color: #9db4dd;
+  background: var(--night);
+  color: #eef3ff;
+}
+
+#restart :focus-visible {
+  outline-color: var(--gold);
+}
+
+.caption,
+.note {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Cipher */
+
+.cipher-text {
+  margin: 0;
+  padding: 0.625rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+.decoded {
+  border-style: solid;
+}
+
+.shift {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.shift input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.shift-value {
+  display: block;
+  text-align: center;
+}
+
+/* Logic: a wide grid scrolls in its box, not with the page. */
+
+.clues {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.clues li {
+  white-space: pre-wrap;
+}
+
+.grid-box {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+th,
+td {
+  padding: 0.125rem;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+th {
+  min-width: 3.5rem;
+  box-sizing: border-box;
+  padding: 0.25rem;
+  hyphens: auto;
+}
+
+.mark {
+  display: block;
+  width: 100%;
+  border: 0;
+  font-size: 1.25rem;
+}
+
+.mark-1 {
+  color: var(--red);
+}
+
+.mark-2 {
+  background: #dcefe0;
+  color: var(--green);
+}
+
+/* Lock */
+
+.lock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 0.5rem;
+}
+
+.dial {
+  position: relative;
+  width: 3.5rem;
+}
+
+.dial button {
+  display: block;
+  width: 100%;
+}
+
+.glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* Melody */
+
+.bells {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.bell {
+  min-height: 4rem;
+  border-color: #a97b16;
+  border-radius: 2rem 2rem 0.5rem 0.5rem;
+  background: linear-gradient(#ffe6a1, var(--gold));
+  font-weight: 600;
+}
+
+.bell:active {
+  background: #fff3cf;
+}
+
+/* Order */
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+
+.order li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid #dccfb4;
+  counter-increment: place;
+}
+
+.order li::before {
+  content: counter(place) ".";
+}
+
+.item {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+
+  .lamps,
+  #card.solved {
+    animation: none;
+  }
 }

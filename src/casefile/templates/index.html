@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="$policy">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1733">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Квест</title>
@@ -11,17 +12,41 @@
 <style>$style</style>
 </head>
 <body>
+<div class="snow" aria-hidden="true"></div>
+<svg class="garland" viewBox="0 0 400 24" aria-hidden="true" focusable="false">
+<path d="M0 6 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0"/>
+<g class="lamps lamps-gold"><circle cx="12.5" cy="18" r="4"/><circle cx="112.5" cy="18" r="4"/><circle cx="212.5" cy="18" r="4"/><circle cx="312.5" cy="18" r="4"/></g>
+<g class="lamps lamps-red"><circle cx="37.5" cy="18" r="4"/><circle cx="137.5" cy="18" r="4"/><circle cx="237.5" cy="18" r="4"/><circle cx="337.5" cy="18" r="4"/></g>
+<g class="lamps lamps-green"><circle cx="62.5" cy="18" r="4"/><circle cx="162.5" cy="18" r="4"/><circle cx="262.5" cy="18" r="4"/><circle cx="362.5" cy="18" r="4"/></g>
+<g class="lamps lamps-blue"><circle cx="87.5" cy="18" r="4"/><circle cx="187.5" cy="18" r="4"/><circle cx="287.5" cy="18" r="4"/><circle cx="387.5" cy="18" r="4"/></g>
+</svg>
 <main>
 <h1 id="quest-title"></h1>
+<article id="card">
+<p id="step"></p>
 <h2 id="stage-title" tabindex="-1"></h2>
 <p id="stage-text"></p>
+<div id="widget"></div>
 <form id="answer-form" autocomplete="off" hidden>
+<div id="answer-field">
 <label for="answer">Ответ</label>
 <input id="answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+</div>
 <button id="submit" type="submit">Проверить</button>
 </form>
 <p id="message" role="status"></p>
+<button id="hint-button" class="secondary" type="button" aria-expanded="false" aria-controls="hint" hidden>Подсказка</button>
+<p id="hint" hidden></p>
 <noscript><p>Для квеста нужен JavaScript.</p></noscript>
+</article>
+<section id="restart" aria-label="Прогресс" hidden>
+<button id="restart-button" type="button">Начать заново</button>
+<div id="restart-confirm" role="group" aria-labelledby="restart-question" hidden>
+<p id="restart-question">Стереть все ответы и начать с первой загадки?</p>
+<button id="restart-yes" type="button">Да, стереть</button>
+<button id="restart-no" type="button">Отмена</button>
+</div>
+</section>
 </main>
 <script type="application/json" id="payload">$payload</script>
 <script>$script</script>
