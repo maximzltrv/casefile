@@ -62,17 +62,21 @@ If the answer is derived, the build makes it from the parameters and rejects an
 
 **`lock`**
 
-- `symbols`: 3 to 8 tables. `glyph` is what the dial shows, best one emoji (at
-  most 12 characters). `name` is one word of Latin or Russian letters; screen
-  readers announce it. Glyphs and names must be different.
+- `symbols`: 3 to 8 tables. `glyph` is what the dial shows, best one emoji. A
+  glyph with a letter or a digit can hold at most 3 characters, any other glyph
+  at most 12. `name` is one word of Latin or Russian letters; screen readers
+  announce it. Glyphs and names must be different.
 - `combination`: 3 to 6 names from `symbols`, one per dial. Every dial starts at
-  the first symbol, so do not use that symbol for the whole combination.
+  the first symbol, so the build rejects a combination of only that symbol.
+
+The dials show the symbols in the written order. Do not list the symbols in the
+order of the combination.
 
 **`melody`**
 
 - `notes`: 3 to 16 notes from `до ре ми фа соль ля си до2`.
 - `labels`: 8 strings for the bells, from the lowest note to the highest, at most
-  8 characters long. The default is `1` to `8`.
+  4 characters long. The default is `1` to `8`.
 
 The page tells the player how many notes to play. A phone can be silent, so the
 puzzle text must be enough to find the notes without sound.
@@ -96,9 +100,19 @@ punctuation as spaces, and `ё` and `е` as the same letter.
 The page stores the accepted answers in the `localStorage` of the browser, on the
 player's device and in readable form. After a reload the quest continues from the
 first unsolved puzzle. A rebuilt quest starts from the beginning, because the
-store belongs to one build. The "Начать заново" button deletes the stored
-answers of the current build. If the browser blocks the storage, the progress
-lasts until the page closes.
+store belongs to one build and one page address. When the player opens the new
+build at the same address, the page deletes the answers of the older builds. The
+"Начать заново" button deletes the answers of the current build and of any older
+one. If the browser blocks the storage, the progress lasts until the page closes.
+
+Every page on the same origin (scheme, host and port) can read the stored
+answers, including the last one. With all answers, that page can also open the
+final message. On GitHub Pages all project sites of one account share one origin,
+unless a site has its own domain. If the final message must stay private, do one
+of these:
+
+- Publish the quest on its own domain or from its own account.
+- Make sure that no site on the same origin runs a script that you do not trust.
 
 ### What the page protects
 
@@ -111,12 +125,26 @@ lasts until the page closes.
   confirms the first answer alone. With that answer known, stage 2 confirms the
   second answer alone, and so on. Later answers do not make up for a weak one,
   so make every answer hard to guess on its own.
-- The answers of `lock`, `melody` and `order` protect little. A lock with 3 dials
-  and 5 symbols has only 125 combinations, and 4 items have only 24 orders. A
-  decoded message or a grid often gives its answer away as well. If the final
-  message must stay private, add at least one `text` puzzle with a strong answer,
-  for example a phrase of several random words that the page does not mention.
-  Everything before that puzzle stays easy to open.
+- The answers of `lock`, `melody` and `order` protect little. A program tries all
+  of them in a short time:
+
+  | Puzzle | Possible answers |
+  |--------|------------------|
+  | `order`, 3 items | 5 |
+  | `order`, 8 items | 40 319 |
+  | `lock`, 3 dials and 5 symbols | 124 |
+  | `lock`, 6 dials and 8 symbols | 262 143 |
+  | `melody`, 3 notes | 512 |
+  | `melody`, 5 notes | 32 768 |
+
+  A `cipher` has at most 32 shifts, and the clues of a `logic` puzzle usually lead
+  to one of its few labels.
+- If the final message must stay private, add at least one `text` puzzle with a
+  strong answer. A strong answer has at least four words. Draw them at random from
+  a list of several thousand words; do not choose them yourself. They must not
+  form a sentence, and the page must not mention them. Four words from a list of
+  5000 have about 6 * 10^14 possible answers. Everything before that puzzle stays
+  easy to open.
 - The page shows the number of puzzles. It shows the size of the encrypted
   content only in steps of 1024 bytes.
 - The quest definition holds the answers in clear text. Do not publish it.
