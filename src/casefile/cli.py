@@ -1,6 +1,9 @@
 """Command line interface."""
 
 import argparse
+import errno
+import os
+import secrets
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -43,12 +46,31 @@ def _build(source: Path, out: Path) -> int:
     try:
         out.mkdir(parents=True, exist_ok=True)
         # Bytes, not text: newline translation would break the CSP hashes.
-        target.write_bytes(page.encode())
+        _replace_file(target, page.encode())
     except OSError as error:
         return _fail(f"cannot write {target}: {error.strerror}")
 
-    print(f"Wrote {target}")
+    # Unlike stderr, stdout raises on characters that its encoding lacks.
+    encoding = sys.stdout.encoding or "utf-8"
+    print(f"Wrote {target}".encode(encoding, "backslashreplace").decode(encoding))
     return 0
+
+
+def _replace_file(target: Path, data: bytes) -> None:
+    """Write a file atomically. A symlink is replaced, not followed."""
+    # Replacing needs write access to the directory only, so respect the
+    # protection of an existing file explicitly.
+    if target.exists() and not target.is_symlink() and not os.access(target, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+    # Not tempfile: its files are readable by the owner only, and the page keeps
+    # the mode of the temporary file.
+    temporary = target.with_name(f".{target.name}.{secrets.token_hex(8)}.tmp")
+    try:
+        with temporary.open("xb") as file:
+            file.write(data)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _fail(message: str) -> int:
