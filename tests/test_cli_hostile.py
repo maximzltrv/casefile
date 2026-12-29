@@ -139,3 +139,62 @@ def test_index_is_a_directory(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert main(["build", str(EXAMPLE), "--out", str(tmp_path)]) == 1
 
     assert capsys.readouterr().err.startswith("casefile: error: cannot write ")
+
+
+def test_interrupted_build_keeps_the_old_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt(source: Path, destination: Path) -> None:
+        raise KeyboardInterrupt
+
+    target = tmp_path / "index.html"
+    target.write_text("old")
+    monkeypatch.setattr("casefile.cli.os.replace", interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["build", str(EXAMPLE), "--out", str(tmp_path)])
+
+    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_text() == "old"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX resource limits")
+def test_partial_write_keeps_the_old_page(tmp_path: Path) -> None:
+    # The limit stops the write in the middle, like a full disk.
+    limit = "import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (2048, 2048)); "
+    target = tmp_path / "index.html"
+    target.write_text("old")
+
+    result = subprocess.run(
+        [sys.executable, "-c", limit + ENTRY_POINT, "build", str(EXAMPLE), "--out", str(tmp_path)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+
+    assert (result.returncode, result.stdout) == (1, "")
+    assert result.stderr.startswith(f"casefile: error: cannot write {target}: ")
+    assert result.stderr.count("\n") == 1
+    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_text() == "old"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX shell")
+@pytest.mark.parametrize("redirection", [">&-", "2>&-", ">&- 2>&-", "<&- >&- 2>&-"])
+@pytest.mark.parametrize(("source", "code"), [(str(EXAMPLE), 0), ("missing.toml", 1)])
+def test_closed_descriptors_keep_the_exit_code(
+    tmp_path: Path, redirection: str, source: str, code: int
+) -> None:
+    command = [sys.executable, "-c", ENTRY_POINT, "build", source, "--out", str(tmp_path)]
+
+    result = subprocess.run(
+        ["sh", "-c", f'"$@" {redirection}', "sh", *command],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+
+    assert result.returncode == code
+    assert "Traceback" not in result.stderr
+    assert "error" not in result.stdout
+    assert (tmp_path / "index.html").is_file() == (code == 0)
