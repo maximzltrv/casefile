@@ -9,8 +9,8 @@ static host can serve.
 
 ## Status
 
-The build command, the encryption and six kinds of puzzles work. The final
-message is plain text on the page.
+The build command, the encryption, seven kinds of puzzles and the final
+invitation work.
 
 ## Usage
 
@@ -32,7 +32,7 @@ A `[[puzzle]]` table has a `title`, a `text` and these optional fields:
 - `kind`: one of the kinds below. The default is `text`.
 - `hint`: the player opens it with a button.
 
-Each kind except `text` needs a table with its parameters, for example
+Each kind except `text` and `envelope` needs a table with its parameters, for example
 `[puzzle.cipher]`.
 
 | Kind | The player | Parameters | `answer` |
@@ -43,6 +43,7 @@ Each kind except `text` needs a table with its parameters, for example
 | `lock` | turns dials with symbols | `symbols`, `combination` | derived |
 | `melody` | plays notes on eight bells | `notes`, `labels` (optional) | derived |
 | `order` | moves items to the right places | `items` | derived |
+| `envelope` | types a phrase that is not on the page | none | required |
 
 If the answer is derived, the build makes it from the parameters and rejects an
 `answer` field.
@@ -85,6 +86,35 @@ puzzle text must be enough to find the notes without sound.
 
 - `items`: 3 to 8 different strings in the correct order. Each build shuffles
   them again.
+
+**`envelope`**
+
+The player gets the answer outside the page, for example on paper in an envelope.
+The page shows an envelope above the answer field.
+
+- `answer`: at least four words. Each word has at least three characters, and no
+  word appears twice.
+- A quest can have one `envelope` puzzle, and it must be the last puzzle.
+
+### Final message
+
+The page shows the `[final]` table as an invitation card:
+
+- `title`, `text`: required.
+- `label`: a line above the title, at most 40 characters long. Optional.
+- `signature`: a line under the text, at most 60 characters long. Optional.
+- `stamp`: the drawing on the stamp, one of `star`, `heart` and `plane`. The
+  default is `star`.
+
+The "Сохранить PDF" button under the card opens the print window of the browser.
+There the player selects a printer or saves a PDF file. Only the card prints, on
+one A4 page. A text of up to 700 characters fits; a longer one can continue on a
+second page.
+
+The browsers inside messengers and other apps often have no print window, and the
+button then does nothing. A line under the button tells the player to open the
+link in the browser of the phone. The saved progress does not move to that
+browser, so the player enters the answers again.
 
 ### Answers
 
@@ -139,12 +169,12 @@ of these:
 
   A `cipher` has at most 32 shifts, and the clues of a `logic` puzzle usually lead
   to one of its few labels.
-- If the final message must stay private, add at least one `text` puzzle with a
-  strong answer. A strong answer has at least four words. Draw them at random from
-  a list of several thousand words; do not choose them yourself. They must not
-  form a sentence, and the page must not mention them. Four words from a list of
-  5000 have about 6 * 10^14 possible answers. Everything before that puzzle stays
-  easy to open.
+- If the final message must stay private, end the quest with an `envelope` puzzle
+  and a strong answer. A strong answer has at least four words. Draw them at
+  random from a list of several thousand words; do not choose them yourself. They
+  must not form a sentence, and the page must not mention them. Four words from a
+  list of 5000 have about 6 * 10^14 possible answers. Everything before that
+  puzzle stays easy to open.
 - The page shows the number of puzzles. It shows the size of the encrypted
   content only in steps of 1024 bytes.
 - The quest definition holds the answers in clear text. Do not publish it.
