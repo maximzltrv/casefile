@@ -644,7 +644,7 @@ function createVariantQuestion(options, limit, draft, { onChange, onEnter }) {
     autocomplete: "off",
     enterkeyhint: "next",
   });
-  const field = create("label", { class: "own" }, "Впишите свой вариант", input);
+  const field = create("label", { class: "own" }, `Свой вариант, до ${limit} символов`, input);
   const isOwn = () => draft.index === options.length;
   input.value = draft.own;
   field.hidden = !isOwn();

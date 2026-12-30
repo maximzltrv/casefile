@@ -52,6 +52,7 @@ def test_each_question_has_its_own_limit(
     longest, too_long, padded = ask(run_app, page, *actions)["states"][-3:]
 
     assert longest["ownLimits"] == [str(limit)]
+    assert f"Свой вариант, до {limit} символов" in longest["widget"]
     assert button in longest["buttons"]
     assert f"{button} (disabled)" in too_long["buttons"]
     assert button in padded["buttons"]
