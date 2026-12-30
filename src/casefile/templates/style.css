@@ -1,38 +1,713 @@
-body {
-  margin: 0;
-  font: 1.125rem/1.5 system-ui, sans-serif;
-  overflow-wrap: anywhere;
+/* Night sky, paper card, gold accents, shiba inu drawings. System fonts, gradients
+   and inline drawings only: the page must not request any file. */
+
+:root {
+  /* Without `only` a forced dark theme repaints the drawings and the bells. */
+  color-scheme: only light;
+  --night: #0b1733;
+  --gold: #f4c95d;
+  --paper: #fbf4e4;
+  --ink: #2a2118;
+  --muted: #6b5a45;
+  --line: #8f7a5c;
+  --green: #1d5a3c;
+  --red: #a3211c;
 }
 
+html {
+  background: var(--night);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(var(--night), #1c3564);
+  color: #eef3ff;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Two layers of dots. Only transform changes, so a phone does not repaint. */
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow::before,
+.snow::after {
+  content: "";
+  position: absolute;
+  inset: -240px 0 0;
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 2px, transparent 3px),
+    radial-gradient(circle at 130px 90px, #fff 1.5px, transparent 2.5px),
+    radial-gradient(circle at 80px 170px, #fff 2.5px, transparent 3.5px),
+    radial-gradient(circle at 200px 210px, #fff 1.5px, transparent 2.5px);
+  background-size: 240px 240px;
+  opacity: 0.7;
+  animation: snowfall 14s linear infinite;
+}
+
+.snow::after {
+  background-position: 110px 60px;
+  opacity: 0.35;
+  animation-duration: 24s;
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(240px);
+  }
+}
+
+.garland {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.garland path {
+  fill: none;
+  stroke: #3f6b4f;
+  stroke-width: 1.5;
+}
+
+.lamps {
+  fill: var(--gold);
+  animation: twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.lamps-red {
+  fill: #ff6b5e;
+  animation-delay: -0.6s;
+}
+
+.lamps-green {
+  fill: #5fd38d;
+  animation-delay: -1.2s;
+}
+
+.lamps-blue {
+  fill: #7db7ff;
+  animation-delay: -1.8s;
+}
+
+@keyframes twinkle {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* A stacking context of its own keeps the glow of the card above the sky. The space
+   at the end is padding: a margin would show the plain background of the page. */
 main {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 0.5rem 0.75rem 2rem;
+}
+
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.25;
+}
+
+/* The quest name and the mascot side by side. If the longest word of the name does not
+   fit beside the mascot, the mascot moves to its own line. */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+h1 {
+  flex: 1 1 10rem;
+  max-width: 100%;
+  margin: 0.5rem 0 1rem;
+  color: var(--gold);
+  font-size: 1.625rem;
+  /* Unlike `anywhere`, this keeps the longest word in the minimum width. */
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+/* The mascot looks over the top edge of the card: its head is behind the card
+   and its paws are in front of it. */
+#mascot {
+  position: relative;
+  align-self: flex-end;
+  width: 5.75rem;
+  /* The magnifying glass takes the space on the right. */
+  margin: 0 1.375rem -0.75rem auto;
+  line-height: 0;
+}
+
+#mascot svg {
+  display: block;
+  width: 100%;
+}
+
+.mascot-head {
+  transform-origin: 50% 85%;
+}
+
+#mascot .mascot-paws {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  /* The magnifying glass is outside the view box. */
+  overflow: visible;
+}
+
+.face-happy,
+.face-puzzled,
+.happy .face-calm,
+.puzzled .face-calm {
+  display: none;
+}
+
+.happy .face-happy,
+.puzzled .face-puzzled {
+  display: inline;
+}
+
+/* The script ends these states: after 1.2 s and after 1 s. */
+.happy .mascot-head {
+  animation: hop 0.4s ease-out 3;
+}
+
+.puzzled .mascot-head {
+  animation: tilt 1s ease-in-out;
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-8%);
+  }
+}
+
+@keyframes tilt {
+  25%,
+  75% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* No z-index here: the glow must reach the layer below the mascot. */
+#card {
+  position: relative;
+  padding: 1.25rem 1rem;
+  border-top: 4px solid var(--gold);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
+  color: var(--ink);
+}
+
+#card.solved {
+  box-shadow: none;
+}
+
+/* The ring and the glow of the success state. They lie behind the mascot, the card and
+   the restart button. */
+#card::before,
+#card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px 0 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#card::before {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+
+/* This shadow fades in. An animation of the shadow itself repaints. */
+#card::after {
+  box-shadow: 0 0 2.5rem 0.75rem var(--gold);
+}
+
+#card.solved::before {
+  opacity: 1;
+}
+
+#card.solved::after {
+  animation: glow 1.2s ease-out;
+}
+
+@keyframes glow {
+  40% {
+    opacity: 1;
+  }
+}
+
+/* The step text and one paw per puzzle. Many paws move to their own line. */
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.25rem;
+}
+
+#step {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* The final message has no step: only the paws stay. */
+#step:empty {
+  display: none;
+}
+
+#paws {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem;
+}
+
+.paw {
+  width: 1.125rem;
+  height: 1.125rem;
+  overflow: visible;
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.paw.filled {
+  fill: #c4561d;
+  stroke: #6b3013;
+  animation: stamp 0.4s ease-out;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* The title and, on the final message, the large drawing. With large text the
+   drawing moves to its own line. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+  /* The progress above the title comes into view with the title. */
+  scroll-margin-top: 4rem;
 }
 
 h2:focus {
   outline: none;
 }
 
+#finale {
+  flex: none;
+  width: 7.5rem;
+  margin: 0 auto 0.5rem;
+}
+
+#finale svg {
+  display: block;
+  width: 100%;
+}
+
 #stage-text {
+  margin: 0 0 1rem;
   white-space: pre-wrap;
+}
+
+#widget:not(:empty) {
+  margin-bottom: 1rem;
 }
 
 label,
 input,
 button {
-  display: block;
   box-sizing: border-box;
-  width: 100%;
   font: inherit;
 }
 
-input,
-button {
-  margin-top: 0.5rem;
-  padding: 0.75rem;
+label,
+#answer,
+#submit {
+  display: block;
+  width: 100%;
 }
 
+button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  /* No zoom on a double tap. */
+  touch-action: manipulation;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #2f6fd6;
+  outline-offset: 2px;
+}
+
+#answer {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+#submit {
+  margin-top: 0.75rem;
+  /* No side padding: with large text the label needs the whole width. */
+  padding: 0.625rem 0;
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+.secondary {
+  padding: 0.25rem 1rem;
+  background: transparent;
+}
+
+/* The row has room for the face and for two lines from the start, so a result moves
+   nothing. `2lh` follows the line height of the text; the length before it is the same
+   two lines for a browser without the `lh` unit. */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.375rem;
+  min-height: 2lh;
+  margin: 0.25rem 0;
+}
+
+/* With large text the face shrinks before a word of the result breaks. */
 #message {
-  min-height: 1.5em;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+#reaction {
+  flex: 0 1 2.25rem;
+  min-width: 0;
+  visibility: hidden;
+}
+
+#reaction.happy,
+#reaction.puzzled {
+  visibility: visible;
+}
+
+#reaction svg {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  /* The tilted head leaves the view box. */
+  overflow: visible;
+}
+
+#message.wrong {
+  color: var(--red);
+  font-weight: 600;
+}
+
+#message.right {
+  color: var(--green);
+  font-weight: 600;
+}
+
+#hint {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-left: 4px solid var(--gold);
+  background: #f3e6c8;
+  white-space: pre-wrap;
+}
+
+#restart {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+#restart button {
+  padding: 0.25rem 1rem;
+  border-color: #9db4dd;
+  background: var(--night);
+  color: #eef3ff;
+}
+
+/* The margins keep 12 px between the buttons, also when they wrap. */
+#restart-confirm button {
+  margin: 0.375rem;
+}
+
+#restart #restart-yes {
+  border-color: #ffb4ab;
+  background: var(--red);
+  color: #fff;
+  font-weight: 600;
+}
+
+#restart :focus-visible {
+  outline-color: var(--gold);
+}
+
+.caption,
+.note {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Cipher */
+
+.cipher-text {
+  margin: 0;
+  padding: 0.625rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+.decoded {
+  border-style: solid;
+}
+
+/* With large text the slider moves to its own line. */
+.shift {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.shift input {
+  flex: 1 1 6rem;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.shift-value {
+  display: block;
+  text-align: center;
+}
+
+/* Logic: a wide grid scrolls in its box, not with the page. The row names stay in
+   view; in a wide grid their column has the minimum width. */
+
+.clues {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.clues li {
+  white-space: pre-wrap;
+}
+
+.grid-box {
+  overflow-x: auto;
+  scroll-padding-left: 3.5rem;
+}
+
+/* Collapsed borders do not move with a sticky cell, so each cell draws its own
+   right and bottom border. */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+th,
+td {
+  padding: 0.125rem;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  text-align: center;
+}
+
+tr:first-child > * {
+  border-top-width: 1px;
+}
+
+tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-left-width: 1px;
+  background: var(--paper);
+}
+
+th {
+  min-width: 3.5rem;
+  box-sizing: border-box;
+  padding: 0.25rem;
+  hyphens: auto;
+}
+
+.mark {
+  display: block;
+  width: 100%;
+  border: 0;
+  font-size: 1.25rem;
+}
+
+.mark-1 {
+  color: var(--red);
+}
+
+.mark-2 {
+  background: #dcefe0;
+  color: var(--green);
+}
+
+/* Lock */
+
+.lock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 0.5rem;
+}
+
+.dial {
+  position: relative;
+  min-width: 3.5rem;
+  max-width: 100%;
+}
+
+.dial button {
+  display: block;
+  width: 100%;
+}
+
+.glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  overflow: hidden;
+  font-size: 2rem;
+  line-height: 1;
+  overflow-wrap: normal;
+}
+
+/* Melody */
+
+/* Four bells in a row, or fewer with large text: five times 20% and the gaps never
+   fit. */
+.bells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(2.75rem, 20%), 1fr));
+  gap: 0.5rem;
+}
+
+.bell {
+  min-height: 4rem;
+  padding: 0.25rem 0.125rem;
+  border-color: #a97b16;
+  border-radius: 2rem 2rem 0.5rem 0.5rem;
+  /* One tone behind the label; the light and the shade stay at the edges. */
+  background: linear-gradient(#ffe6a1, #f9d87f 22%, #f9d87f 76%, var(--gold));
+  /* Four wide letters fit in one line from 320 px. */
+  font-size: clamp(0.8125rem, 4vw, 1.125rem);
+  font-weight: 600;
+  overflow-wrap: normal;
+}
+
+.bell:active {
+  background: #fff3cf;
+}
+
+/* Order */
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+
+.order li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid #dccfb4;
+  counter-increment: place;
+}
+
+.order li::before {
+  content: counter(place) ".";
+}
+
+.item {
+  flex: 1 1 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

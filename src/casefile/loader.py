@@ -7,10 +7,31 @@ because a misplaced quote can turn quest text into a key.
 
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import TypeGuard
 
-from casefile.model import FinalMessage, Puzzle, Quest
+from casefile.crypto import normalize_answer
+from casefile.kinds import (
+    LATIN_LETTERS,
+    NOTES,
+    RUSSIAN_LETTERS,
+    holds_letters,
+    shift_letters,
+    shuffle_items,
+)
+from casefile.model import (
+    CipherWidget,
+    FinalMessage,
+    LockSymbol,
+    LockWidget,
+    LogicWidget,
+    MelodyWidget,
+    OrderWidget,
+    Puzzle,
+    Quest,
+    Widget,
+)
 
 _TOML_ERROR_POSITION = re.compile(r"\(at (line \d+, column \d+|end of document)\)$")
 
@@ -19,6 +40,17 @@ _TOML_ERROR_POSITION = re.compile(r"\(at (line \d+, column \d+|end of document)\
 _ANSWER = re.compile(r"[A-Za-zА-Яа-яЁё0-9 ]+")  # noqa: RUF001
 _LATIN = re.compile(r"[A-Za-z]")
 _CYRILLIC = re.compile(r"[А-Яа-яЁё]")  # noqa: RUF001
+_WORD = re.compile(r"[A-Za-z]+|[А-Яа-яЁё]+")  # noqa: RUF001
+
+# In characters. Longer strings do not fit the widgets on a phone; an emoji can
+# take ten characters and more.
+_MAX_GRID_LABEL = 24
+_MAX_GLYPH = 12
+_MAX_WRITTEN_GLYPH = 3
+_MAX_BELL_LABEL = 4
+
+# They select the text form or the emoji form of a character and are invisible.
+_VARIATION_SELECTORS = re.compile("[\ufe0e\ufe0f]")
 
 
 class QuestError(ValueError):
@@ -48,6 +80,8 @@ def load_quest(path: Path) -> Quest:
 def parse_quest(data: Mapping[str, object]) -> Quest:
     """Validate parsed TOML data and convert it to a quest.
 
+    The items of an ``order`` puzzle get a new random order in every call.
+
     Raises:
         QuestError: The data does not describe a valid quest.
     """
@@ -69,25 +103,166 @@ def parse_quest(data: Mapping[str, object]) -> Quest:
 
 
 def _parse_puzzle(data: object, where: str) -> Puzzle:
-    table = _table(data, ("title", "text", "answer"), where)
-    return Puzzle(
-        title=_text(table, "title", where),
-        text=_text(table, "text", where),
-        answer=_answer(table, where),
+    table = _table(data, ("title", "text", "kind", "hint", "answer", *_WIDGET_PARSERS), where)
+    title = _text(table, "title", where)
+    text = _text(table, "text", where)
+    hint = _text(table, "hint", where) if "hint" in table else None
+    widget, derived_answer = _parse_widget(table, where)
+
+    if derived_answer is None:
+        answer = _text(table, "answer", where)
+    elif "answer" in table:
+        raise QuestError(f"{where}: 'answer' is not allowed: the build derives it for this kind")
+    else:
+        answer = derived_answer
+    _check_answer(answer, where)
+    return Puzzle(title=title, text=text, answer=answer, hint=hint, widget=widget)
+
+
+def _parse_widget(table: Mapping[str, object], where: str) -> tuple[Widget | None, str | None]:
+    """Return the widget and, if its parameters define the answer, the answer."""
+    kind = table.get("kind", "text")
+    if not isinstance(kind, str) or kind not in ("text", *_WIDGET_PARSERS):
+        raise QuestError(f"{where}: 'kind' must be one of: text, {', '.join(_WIDGET_PARSERS)}")
+    for name in _WIDGET_PARSERS:
+        if name in table and name != kind:
+            raise QuestError(f"{where}: the table '{name}' needs kind '{name}'")
+    if kind == "text":
+        return None, None
+    if kind not in table:
+        raise QuestError(f"{where}: kind '{kind}' needs a [puzzle.{kind}] table")
+    return _WIDGET_PARSERS[kind](table[kind], f"{where}, {kind}")
+
+
+def _parse_cipher(data: object, where: str) -> tuple[Widget, None]:
+    table = _table(data, ("message", "shift"), where)
+    message = _text(table, "message", where)
+    shift = table.get("shift")
+    # TOML booleans arrive as bool, a subclass of int.
+    if not isinstance(shift, int) or isinstance(shift, bool):
+        raise QuestError(f"{where}: 'shift' must be an integer")
+
+    alphabets = [
+        letters for letters in (RUSSIAN_LETTERS, LATIN_LETTERS) if holds_letters(message, letters)
+    ]
+    if not alphabets:
+        raise QuestError(f"{where}: 'message' must hold at least one Russian or Latin letter")
+    for letters in alphabets:
+        if shift % len(letters) == 0:
+            raise QuestError(
+                f"{where}: 'shift' must not be a multiple of the alphabet size, {len(letters)}"
+            )
+    # The control on the page has one step per Russian letter. Outside its range
+    # no single step decodes both alphabets.
+    if len(alphabets) > 1 and not 0 < shift < len(RUSSIAN_LETTERS):
+        raise QuestError(
+            f"{where}: 'shift' must be from 1 to {len(RUSSIAN_LETTERS) - 1}"
+            " if 'message' holds Russian and Latin letters"
+        )
+    return CipherWidget(ciphertext=shift_letters(message, shift)), None
+
+
+def _parse_logic(data: object, where: str) -> tuple[Widget, None]:
+    table = _table(data, ("rows", "columns", "clues"), where)
+    rows, columns = (
+        _strings(table, key, where, 2, 6, longest=_MAX_GRID_LABEL, different=True)
+        for key in ("rows", "columns")
     )
+    clues = table.get("clues")
+    if not isinstance(clues, list) or not clues or not all(map(_is_text, clues)):
+        raise QuestError(f"{where}: 'clues' must be a list of one or more non-empty strings")
+    return LogicWidget(rows=rows, columns=columns, clues=tuple(clues)), None
 
 
-def _answer(table: Mapping[str, object], where: str) -> str:
+def _parse_lock(data: object, where: str) -> tuple[Widget, str]:
+    table = _table(data, ("symbols", "combination"), where)
+    entries = table.get("symbols")
+    if not isinstance(entries, list) or len(entries) not in range(3, 9):
+        raise QuestError(f"{where}: 'symbols' must be a list of 3 to 8 tables")
+    symbols = tuple(
+        _parse_symbol(entry, f"{where}, symbol {number}")
+        for number, entry in enumerate(entries, start=1)
+    )
+    for key, values in (
+        ("glyph", {_VARIATION_SELECTORS.sub("", symbol.glyph).strip() for symbol in symbols}),
+        ("name", {normalize_answer(symbol.name) for symbol in symbols}),
+    ):
+        if len(values) < len(symbols):
+            raise QuestError(f"{where}: every symbol needs a different '{key}'")
+
+    names = [symbol.name for symbol in symbols]
+    combination = table.get("combination")
+    if (
+        not isinstance(combination, list)
+        or len(combination) not in range(3, 7)
+        or not all(name in names for name in combination)
+    ):
+        raise QuestError(f"{where}: 'combination' must be a list of 3 to 6 names from 'symbols'")
+    if set(combination) == {names[0]}:
+        raise QuestError(
+            f"{where}: 'combination' must not hold only the first symbol: every dial starts at it"
+        )
+    return LockWidget(symbols=symbols, dials=len(combination)), " ".join(combination)
+
+
+def _parse_symbol(data: object, where: str) -> LockSymbol:
+    table = _table(data, ("glyph", "name"), where)
+    glyph = _text(table, "glyph", where)
+    if len(glyph) > _MAX_GLYPH:
+        raise QuestError(f"{where}: 'glyph' can hold at most {_MAX_GLYPH} characters")
+    if len(glyph) > _MAX_WRITTEN_GLYPH and any(map(str.isalnum, glyph)):
+        raise QuestError(
+            f"{where}: 'glyph' with a letter or a digit can hold"
+            f" at most {_MAX_WRITTEN_GLYPH} characters"
+        )
+    name = _text(table, "name", where)
+    if not _WORD.fullmatch(name):
+        raise QuestError(f"{where}: 'name' must be one word of only Latin or only Russian letters")
+    return LockSymbol(glyph=glyph, name=name)
+
+
+def _parse_melody(data: object, where: str) -> tuple[Widget, str]:
+    table = _table(data, ("notes", "labels"), where)
+    notes = table.get("notes")
+    if (
+        not isinstance(notes, list)
+        or len(notes) not in range(3, 17)
+        or not all(note in NOTES for note in notes)
+    ):
+        allowed = " ".join(NOTES)
+        raise QuestError(f"{where}: 'notes' must be a list of 3 to 16 notes from: {allowed}")
+    labels = tuple(str(number) for number in range(1, len(NOTES) + 1))
+    if "labels" in table:
+        labels = _strings(table, "labels", where, len(NOTES), len(NOTES), longest=_MAX_BELL_LABEL)
+    return MelodyWidget(labels=labels, length=len(notes)), " ".join(notes)
+
+
+def _parse_order(data: object, where: str) -> tuple[Widget, str]:
+    table = _table(data, ("items",), where)
+    # Equal items would have only one accepted order that nobody can see.
+    items = _strings(table, "items", where, 3, 8, different=True)
+    shuffled, answer = shuffle_items(items)
+    return OrderWidget(items=shuffled), answer
+
+
+_WIDGET_PARSERS: Mapping[str, Callable[[object, str], tuple[Widget, str | None]]] = {
+    "cipher": _parse_cipher,
+    "logic": _parse_logic,
+    "lock": _parse_lock,
+    "melody": _parse_melody,
+    "order": _parse_order,
+}
+
+
+def _check_answer(answer: str, where: str) -> None:
     # A valid answer cannot be empty after normalization: it holds at least one
     # letter or digit.
-    answer = _text(table, "answer", where)
     if not _ANSWER.fullmatch(answer):
         raise QuestError(
             f"{where}: 'answer' can hold only Latin letters, Russian letters, digits 0-9 and spaces"
         )
     if any(_LATIN.search(word) and _CYRILLIC.search(word) for word in answer.split()):
         raise QuestError(f"{where}: 'answer' mixes Latin and Cyrillic letters in one word")
-    return answer
 
 
 def _parse_final(data: object) -> FinalMessage:
@@ -109,6 +284,36 @@ def _check_keys(table: Mapping[str, object], allowed: tuple[str, ...], where: st
 
 def _text(table: Mapping[str, object], key: str, where: str) -> str:
     value = table.get(key)
-    if not isinstance(value, str) or not value.strip():
+    if not _is_text(value):
         raise QuestError(f"{where}: '{key}' must be a non-empty string")
     return value
+
+
+def _is_text(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _strings(
+    table: Mapping[str, object],
+    key: str,
+    where: str,
+    fewest: int,
+    most: int,
+    *,
+    longest: int | None = None,
+    different: bool = False,
+) -> tuple[str, ...]:
+    """Return a list of ``fewest`` to ``most`` non-empty strings."""
+    values = table.get(key)
+    if (
+        not isinstance(values, list)
+        or not fewest <= len(values) <= most
+        or not all(map(_is_text, values))
+        or (longest is not None and any(len(value) > longest for value in values))
+        or (different and len({" ".join(value.split()) for value in values}) < len(values))
+    ):
+        count = f"{fewest} to {most}" if fewest < most else f"{most}"
+        rule = f"a list of {count} {'different ' if different else ''}non-empty strings"
+        limit = "" if longest is None else f" of at most {longest} characters"
+        raise QuestError(f"{where}: '{key}' must be {rule}{limit}")
+    return tuple(values)

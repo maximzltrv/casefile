@@ -11,6 +11,7 @@ import pytest
 
 from casefile.cli import main
 from casefile.loader import load_quest
+from casefile.model import OrderWidget
 from support import EXAMPLE, parse_page
 
 SECRET = "тайна"
@@ -31,13 +32,19 @@ def test_build_example(
     assert page.payload["kdf"]["iterations"] == 600_000
     quest = load_quest(EXAMPLE)
     answers = [puzzle.answer for puzzle in quest.puzzles]
-    results = run_app(
-        "decrypt",
-        script=page.script,
-        payload=page.payload,
-        attempts=[answers[:count] for count in (1, 2, 3)],
-    )
-    assert [result["text"] for result in results] == [
+
+    def open_stages(answers: list[str]) -> Any:
+        attempts = [answers[:count] for count in range(1, len(answers) + 1)]
+        return run_app("decrypt", script=page.script, payload=page.payload, attempts=attempts)
+
+    # Every build shuffles the items again, so this order comes from the page.
+    order = quest.puzzles[4]
+    assert isinstance(order.widget, OrderWidget)
+    correct = [order.widget.items[int(number) - 1] for number in order.answer.split()]
+    shown = open_stages(answers[:4])[-1]["widget"]["items"]
+    answers[4] = " ".join(str(shown.index(item) + 1) for item in correct)
+
+    assert [result["text"] for result in open_stages(answers)] == [
         *(puzzle.text for puzzle in quest.puzzles[1:]),
         quest.final.text,
     ]

@@ -1,5 +1,6 @@
 """Shared test data and helpers."""
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -10,6 +11,7 @@ from casefile.model import FinalMessage, Puzzle, Quest
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "quest.toml"
 FAST_ITERATIONS = 10
+_VOID_TAGS = {"meta", "link", "input"}
 
 QUEST = Quest(
     title="Синтетический квест",
@@ -31,11 +33,12 @@ LOCKED_CONTENTS = [
 
 @dataclass
 class Element:
-    """One HTML element with its attributes and the text before its first child."""
+    """One HTML element with its attributes and the text outside its children."""
 
     tag: str
     attrs: dict[str, str | None]
     text: str = ""
+    parent: int | None = None
 
 
 @dataclass
@@ -67,23 +70,36 @@ class Page:
         )
         return payload
 
+    def as_request(self) -> dict[str, Any]:
+        """Return the page in the form that ``app_harness.js`` loads."""
+        return {
+            "script": self.script,
+            "elements": [
+                [element.tag, element.attrs, element.text, element.parent]
+                for element in self.elements
+            ],
+        }
+
 
 class _PageParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.page = Page()
-        self._open: Element | None = None
+        self._open: list[int] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._open = Element(tag, dict(attrs))
-        self.page.elements.append(self._open)
+        parent = self._open[-1] if self._open else None
+        self.page.elements.append(Element(tag, dict(attrs), parent=parent))
+        if tag not in _VOID_TAGS:
+            self._open.append(len(self.page.elements) - 1)
 
     def handle_endtag(self, tag: str) -> None:
-        self._open = None
+        assert self.page.elements[self._open.pop()].tag == tag
 
     def handle_data(self, data: str) -> None:
-        if self._open is not None:
-            self._open.text += data
+        # The indentation between the elements is not content.
+        if self._open and data.strip():
+            self.page.elements[self._open[-1]].text += data
 
 
 def parse_page(html: str) -> Page:
@@ -92,3 +108,9 @@ def parse_page(html: str) -> Page:
     parser.feed(html)
     parser.close()
     return parser.page
+
+
+def storage_key(page: Page, path: str = "/quest/") -> str:
+    """Return the ``localStorage`` key of a page that a host serves at the path."""
+    payload = page.find("script", id="payload").text
+    return f"casefile:progress:{path}:{hashlib.sha256(payload.encode()).hexdigest()}"

@@ -2,18 +2,82 @@
 
 The classes keep the default object ``repr``: a generated one would put quest
 text and answers into logs, assertion output and debugger dumps.
+
+A widget holds only what the player may see. Secret parameters (a cipher key, a
+combination) never enter the model; only ``Puzzle.answer`` is secret.
 """
 
 from dataclasses import dataclass
+from typing import ClassVar
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CipherWidget:
+    """A shift tool with an encrypted message."""
+
+    kind: ClassVar[str] = "cipher"
+    ciphertext: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class LogicWidget:
+    """A deduction grid for the notes of the player."""
+
+    kind: ClassVar[str] = "logic"
+    rows: tuple[str, ...]
+    columns: tuple[str, ...]
+    clues: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class LockSymbol:
+    """One position of a dial: the visible glyph and the word in the answer."""
+
+    glyph: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class LockWidget:
+    """A combination lock whose dials all hold the same symbols."""
+
+    kind: ClassVar[str] = "lock"
+    symbols: tuple[LockSymbol, ...]
+    dials: int
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class MelodyWidget:
+    """Eight bells and the number of notes to play."""
+
+    kind: ClassVar[str] = "melody"
+    labels: tuple[str, ...]
+    length: int
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class OrderWidget:
+    """Items in the shuffled order in which the player first sees them."""
+
+    kind: ClassVar[str] = "order"
+    items: tuple[str, ...]
+
+
+Widget = CipherWidget | LogicWidget | LockWidget | MelodyWidget | OrderWidget
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Puzzle:
-    """One puzzle and the answer that solves it."""
+    """One puzzle and the answer that solves it.
+
+    A puzzle without a widget is a plain question with an answer field.
+    """
 
     title: str
     text: str
     answer: str
+    hint: str | None = None
+    widget: Widget | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

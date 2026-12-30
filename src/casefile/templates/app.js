@@ -1,6 +1,10 @@
 "use strict";
 
-// Pure functions. They mirror casefile/crypto.py: change both sides together.
+// Everything above "DOM helpers" works without a document, so Node.js tests can
+// call it.
+
+// Answers and decryption. They mirror casefile/crypto.py: change both sides
+// together.
 
 function normalizeAnswer(answer) {
   return answer
@@ -55,22 +59,500 @@ async function decryptStage(payload, answers) {
   return JSON.parse(new TextDecoder().decode(plaintext));
 }
 
-// DOM wiring.
+// Widget logic. The alphabets and the notes mirror casefile/kinds.py.
 
-function startQuest() {
+const RUSSIAN_LETTERS = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+const LATIN_LETTERS = "abcdefghijklmnopqrstuvwxyz";
+const ALPHABETS = [RUSSIAN_LETTERS, LATIN_LETTERS].flatMap((letters) => [
+  letters,
+  letters.toUpperCase(),
+]);
+
+// Notes from C4 to C5 and their distance from C4 in semitones.
+const NOTES = [
+  ["до", 0],
+  ["ре", 2],
+  ["ми", 4],
+  ["фа", 5],
+  ["соль", 7],
+  ["ля", 9],
+  ["си", 11],
+  ["до2", 12],
+];
+const C4_FREQUENCY = 261.63;
+
+function wrapIndex(index, size) {
+  return ((index % size) + size) % size;
+}
+
+function shiftLetters(text, shift) {
+  return Array.from(text, (char) => {
+    const letters = ALPHABETS.find((candidate) => candidate.includes(char));
+    return letters ? letters[wrapIndex(letters.indexOf(char) + shift, letters.length)] : char;
+  }).join("");
+}
+
+// The number of different shifts. The build guarantees that one of them decodes
+// a text with both alphabets.
+function countShifts(text) {
+  const isRussian = Array.from(text.toLowerCase()).some((char) => RUSSIAN_LETTERS.includes(char));
+  return isRussian ? RUSSIAN_LETTERS.length : LATIN_LETTERS.length;
+}
+
+function lockAnswer(symbols, positions) {
+  return positions.map((position) => symbols[position].name).join(" ");
+}
+
+function melodyAnswer(bells) {
+  return bells.map((bell) => NOTES[bell][0]).join(" ");
+}
+
+function orderAnswer(numbers) {
+  return numbers.join(" ");
+}
+
+// Returns a copy with the item at the index moved up (-1) or down (1).
+function moveItem(items, index, step) {
+  const moved = [...items];
+  [moved[index], moved[index + step]] = [moved[index + step], moved[index]];
+  return moved;
+}
+
+// Saved progress: the accepted answers in normalized form.
+
+// All pages of an origin share one store, so the keys of this page start with its
+// path. A host serves the same page with and without the file name.
+function progressPrefix(pathname) {
+  return `casefile:progress:${pathname.replace(/\/index\.html$/, "/")}:`;
+}
+
+// The rest of the key depends on the payload, so a rebuilt quest does not see old
+// answers.
+async function payloadDigest(payloadText) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payloadText));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+  return hex.join("");
+}
+
+// Returns no answers if the stored text is not something that this page wrote.
+function parseProgress(text, limit) {
+  let answers;
+  try {
+    answers = JSON.parse(text)?.answers;
+  } catch {
+    return [];
+  }
+  const isValid =
+    Array.isArray(answers) &&
+    answers.length <= limit &&
+    answers.every(
+      (answer) => typeof answer === "string" && answer !== "" && normalizeAnswer(answer) === answer,
+    );
+  return isValid ? answers : [];
+}
+
+// localStorage can be absent, blocked or full. The quest then continues from
+// memory.
+function createProgressStore(prefix, digest) {
+  const key = prefix + digest;
+
+  function attempt(operation) {
+    try {
+      return operation(globalThis.localStorage);
+    } catch {
+      return null;
+    }
+  }
+
+  // A digest holds no colon. A longer rest belongs to another page whose path
+  // continues with a colon.
+  function isOlderBuild(name) {
+    return name.startsWith(prefix) && name !== key && !name.slice(prefix.length).includes(":");
+  }
+
+  function removeOlderBuilds() {
+    attempt((storage) => {
+      // A removal changes the indexes, so read all names first.
+      const names = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+      names.filter(isOlderBuild).forEach((name) => storage.removeItem(name));
+    });
+  }
+
+  return {
+    removeOlderBuilds,
+    load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
+    save: (answers) => attempt((storage) => storage.setItem(key, JSON.stringify({ answers }))),
+    clear: () => {
+      attempt((storage) => storage.removeItem(key));
+      removeOlderBuilds();
+    },
+  };
+}
+
+// Sound. Browsers allow it only after a gesture, so the first tap creates the
+// context. A failure must not stop the puzzle.
+
+function createBellPlayer() {
+  let context = null;
+
+  function ring(frequency, volume, seconds) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + seconds);
+  }
+
+  return (bell) => {
+    try {
+      context ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
+      if (context.state !== "running") {
+        context.resume().catch(() => {});
+      }
+      const frequency = C4_FREQUENCY * 2 ** (NOTES[bell][1] / 12);
+      ring(frequency, 0.3, 1.5);
+      // An inharmonic overtone makes the tone sound like a bell.
+      ring(frequency * 2.76, 0.1, 0.6);
+    } catch {
+      // The page counts the notes without sound.
+    }
+  };
+}
+
+// DOM helpers and widgets. Quest text becomes text nodes and attribute values,
+// never markup.
+
+function create(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    node.setAttribute(name, value);
+  }
+  node.append(...children);
+  return node;
+}
+
+function createButton(attributes, text, onClick) {
+  const button = create("button", { type: "button", ...attributes }, text);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// Each function below returns the nodes of a widget. If the widget itself gives
+// the answer, it also returns readAnswer; that function returns null while the
+// answer is incomplete.
+
+function createCipherWidget({ ciphertext }) {
+  const count = countShifts(ciphertext);
+  const slider = create("input", {
+    type: "range",
+    min: "0",
+    max: String(count - 1),
+    "aria-label": "Сдвиг",
+  });
+  const value = create("output", { class: "shift-value" });
+  const decoded = create("p", { class: "cipher-text decoded" });
+
+  function show(shift) {
+    slider.value = String(shift);
+    value.textContent = `Сдвиг: ${shift}`;
+    decoded.textContent = shiftLetters(ciphertext, -shift);
+  }
+
+  const turn = (step) => () => show(wrapIndex(Number(slider.value) + step, count));
+  slider.addEventListener("input", () => show(Number(slider.value)));
+  show(0);
+  return {
+    nodes: [
+      create("p", { class: "caption" }, "Шифр"),
+      create("p", { class: "cipher-text" }, ciphertext),
+      create(
+        "div",
+        { class: "shift" },
+        createButton({ "aria-label": "Уменьшить сдвиг" }, "−", turn(-1)),
+        slider,
+        createButton({ "aria-label": "Увеличить сдвиг" }, "+", turn(1)),
+      ),
+      value,
+      create("p", { class: "caption" }, "Расшифровка"),
+      decoded,
+    ],
+  };
+}
+
+const GRID_MARKS = [
+  { sign: "", name: "пусто" },
+  { sign: "✕", name: "нет" },
+  { sign: "✓", name: "да" },
+];
+
+function createLogicWidget({ rows, columns, clues }) {
+  function createCell(row, column) {
+    let index = 0;
+    const button = createButton({}, "", () => {
+      index = wrapIndex(index + 1, GRID_MARKS.length);
+      show();
+    });
+    function show() {
+      const mark = GRID_MARKS[index];
+      button.textContent = mark.sign;
+      button.className = `mark mark-${index}`;
+      button.setAttribute("aria-label", `${row}, ${column}: ${mark.name}`);
+    }
+    show();
+    return create("td", {}, button);
+  }
+
+  const header = create(
+    "tr",
+    {},
+    create("td", {}),
+    ...columns.map((column) => create("th", { scope: "col" }, column)),
+  );
+  const body = rows.map((row) =>
+    create(
+      "tr",
+      {},
+      create("th", { scope: "row" }, row),
+      ...columns.map((column) => createCell(row, column)),
+    ),
+  );
+  return {
+    nodes: [
+      create("ol", { class: "clues" }, ...clues.map((clue) => create("li", {}, clue))),
+      create(
+        "div",
+        { class: "grid-box" },
+        create("table", { "aria-label": "Таблица для заметок" }, header, ...body),
+      ),
+      create("p", { class: "note" }, "Таблица только для заметок. Нажмите на клетку: ✕, затем ✓."),
+    ],
+  };
+}
+
+function createLockWidget({ symbols, dials }) {
+  const positions = Array(dials).fill(0);
+
+  function createDial(index) {
+    const name = `Диск ${index + 1}`;
+    const glyph = create("span", { class: "glyph", "aria-hidden": "true" });
+    const spoken = create("span", { class: "visually-hidden", role: "status" });
+
+    function show() {
+      const symbol = symbols[positions[index]];
+      glyph.textContent = symbol.glyph;
+      spoken.textContent = symbol.name;
+    }
+
+    const turn = (step) => () => {
+      positions[index] = wrapIndex(positions[index] + step, symbols.length);
+      show();
+    };
+    show();
+    return create(
+      "div",
+      { class: "dial", role: "group", "aria-label": name },
+      createButton({ "aria-label": `${name}: предыдущий символ` }, "▲", turn(-1)),
+      glyph,
+      spoken,
+      createButton({ "aria-label": `${name}: следующий символ` }, "▼", turn(1)),
+    );
+  }
+
+  return {
+    nodes: [create("div", { class: "lock" }, ...positions.map((_, index) => createDial(index)))],
+    readAnswer: () => lockAnswer(symbols, positions),
+  };
+}
+
+function createMelodyWidget({ labels, length }, playBell) {
+  let bells = [];
+  const count = create("p", { class: "note", role: "status" });
+
+  function enter(entered) {
+    bells = entered;
+    count.textContent = `Сыграно нот: ${bells.length} из ${length}`;
+  }
+
+  function tap(bell) {
+    playBell(bell);
+    if (bells.length < length) {
+      enter([...bells, bell]);
+    }
+  }
+
+  enter([]);
+  return {
+    nodes: [
+      create(
+        "div",
+        { class: "bells" },
+        ...labels.map((label, bell) =>
+          createButton({ class: "bell", "aria-label": `Колокольчик ${label}` }, label, () =>
+            tap(bell),
+          ),
+        ),
+      ),
+      count,
+      createButton({ class: "secondary" }, "Сбросить", () => enter([])),
+    ],
+    readAnswer: () => (bells.length === length ? melodyAnswer(bells) : null),
+  };
+}
+
+function createOrderWidget({ items }) {
+  const list = create("ol", { class: "order" });
+  const spoken = create("p", { class: "visually-hidden", role: "status" });
+  let rows = items.map((item, index) => {
+    const row = { number: index + 1 };
+    row.up = createButton({ "aria-label": `Выше: ${item}` }, "↑", () => move(row, -1));
+    row.down = createButton({ "aria-label": `Ниже: ${item}` }, "↓", () => move(row, 1));
+    row.node = create("li", {}, create("span", { class: "item" }, item), row.up, row.down);
+    return row;
+  });
+
+  function show() {
+    rows.forEach((row, index) => {
+      row.up.disabled = index === 0;
+      row.down.disabled = index === rows.length - 1;
+    });
+    list.replaceChildren(...rows.map((row) => row.node));
+  }
+
+  function move(row, step) {
+    const index = rows.indexOf(row);
+    rows = moveItem(rows, index, step);
+    show();
+    spoken.textContent = `Место ${index + step + 1} из ${rows.length}`;
+    // The new place in the document drops the focus. At the end of the list the
+    // used button is disabled and cannot take it back.
+    const [used, other] = step < 0 ? [row.up, row.down] : [row.down, row.up];
+    (used.disabled ? other : used).focus();
+  }
+
+  show();
+  return {
+    nodes: [list, spoken],
+    readAnswer: () => orderAnswer(rows.map((row) => row.number)),
+  };
+}
+
+const WIDGETS = {
+  cipher: createCipherWidget,
+  logic: createLogicWidget,
+  lock: createLockWidget,
+  melody: createMelodyWidget,
+  order: createOrderWidget,
+};
+
+// Page wiring.
+
+const SUCCESS_MILLISECONDS = 1200;
+const TILT_MILLISECONDS = 1000;
+
+async function startQuest() {
+  const mascot = document.getElementById("mascot");
+  const reaction = document.getElementById("reaction");
+  const finale = document.getElementById("finale");
+  const paws = document.getElementById("paws");
+  const card = document.getElementById("card");
+  const step = document.getElementById("step");
   const stageTitle = document.getElementById("stage-title");
   const stageText = document.getElementById("stage-text");
+  const widgetBox = document.getElementById("widget");
   const form = document.getElementById("answer-form");
+  const answerField = document.getElementById("answer-field");
   const input = document.getElementById("answer");
   const button = document.getElementById("submit");
   const message = document.getElementById("message");
-  const payload = JSON.parse(document.getElementById("payload").textContent);
+  const result = document.getElementById("result");
+  const hintButton = document.getElementById("hint-button");
+  const hint = document.getElementById("hint");
+  const restart = document.getElementById("restart");
+  const restartButton = document.getElementById("restart-button");
+  const restartConfirm = document.getElementById("restart-confirm");
+  const restartYes = document.getElementById("restart-yes");
+  const restartNo = document.getElementById("restart-no");
+  const payloadText = document.getElementById("payload").textContent;
+  const payload = JSON.parse(payloadText);
+  const playBell = createBellPlayer();
+  let store = null;
   let solved = [];
+  let readAnswer = null;
+  let tiltTimer;
+
+  // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
+  // small face beside the result repeats the state: on a phone the mascot is often
+  // off screen.
+  function showMascot(state) {
+    clearTimeout(tiltTimer);
+    mascot.className = state;
+    reaction.className = state;
+  }
+
+  function tiltMascot() {
+    showMascot("puzzled");
+    tiltTimer = setTimeout(() => showMascot(""), TILT_MILLISECONDS);
+  }
+
+  // The template holds one paw. Its copies keep the SVG namespace.
+  function createPaws() {
+    const [paw] = paws.children;
+    paws.replaceChildren(...payload.stages.map(() => paw.cloneNode(true)));
+  }
+
+  function showPaws() {
+    Array.from(paws.children).forEach((paw, index) => {
+      paw.setAttribute("class", index < solved.length ? "paw filled" : "paw");
+    });
+  }
+
+  function showMessage(text, state = "") {
+    message.textContent = text;
+    message.className = state;
+  }
+
+  function toggleHint(open) {
+    hint.hidden = !open;
+    hintButton.setAttribute("aria-expanded", String(open));
+  }
+
+  function toggleRestart(open) {
+    restartConfirm.hidden = !open;
+    restartButton.hidden = open;
+  }
 
   function showStage(content) {
+    const isFinal = content.kind === "final";
+    const widget = content.widget
+      ? WIDGETS[content.widget.kind](content.widget, playBell)
+      : { nodes: [] };
+    readAnswer = widget.readAnswer ?? (() => input.value);
+
+    showMascot("");
+    // The large drawing replaces the small one.
+    mascot.hidden = isFinal;
+    finale.hidden = !isFinal;
+    showPaws();
+    step.textContent = isFinal ? "" : `Загадка ${solved.length + 1} из ${payload.stages.length}`;
     stageTitle.textContent = content.title;
     stageText.textContent = content.text;
-    form.hidden = content.kind === "final";
+    widgetBox.replaceChildren(...widget.nodes);
+    form.hidden = isFinal;
+    answerField.hidden = Boolean(widget.readAnswer);
+    input.value = "";
+    showMessage("");
+    // No answer comes after the final message, so the row would be a blank band.
+    result.hidden = isFinal;
+    hint.textContent = content.hint ?? "";
+    hintButton.hidden = content.hint === undefined;
+    toggleHint(false);
+    restart.hidden = solved.length === 0;
+    toggleRestart(false);
   }
 
   // The input becomes read-only, not disabled: a disabled input loses focus
@@ -78,51 +560,121 @@ function startQuest() {
   function setBusy(busy) {
     input.readOnly = busy;
     button.disabled = busy;
+    restartYes.disabled = busy;
+  }
+
+  // The busy state disables the button, and a disabled button loses the focus. If
+  // the player moved the focus during the check, it stays there.
+  function returnFocus(control) {
+    if (document.activeElement === document.body) {
+      control.focus();
+    }
   }
 
   async function checkAnswer() {
-    const answer = normalizeAnswer(input.value);
+    const focused = document.activeElement;
+    const entered = readAnswer();
+    if (entered === null) {
+      showMessage("Сначала сыграйте все ноты", "wrong");
+      return;
+    }
+    const answer = normalizeAnswer(entered);
     if (!answer) {
-      message.textContent = "Неверно";
+      showMessage("Неверно", "wrong");
+      tiltMascot();
       return;
     }
     setBusy(true);
-    message.textContent = "Проверяем ответ…";
+    showMessage("Проверяем ответ…");
+    showMascot("");
     try {
       const answers = [...solved, answer];
       const content = await decryptStage(payload, answers);
       if (content === null) {
-        message.textContent = "Неверно";
+        showMessage("Неверно", "wrong");
+        tiltMascot();
         return;
       }
       solved = answers;
-      input.value = "";
-      message.textContent = "";
+      store?.save(solved);
+      showMessage("Верно!", "right");
+      card.className = "solved";
+      showMascot("happy");
+      showPaws();
+      await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
+      card.className = "";
       showStage(content);
       stageTitle.focus();
     } catch {
       // For example, crypto.subtle does not exist on a plain HTTP page.
-      message.textContent =
-        "Не удалось проверить ответ. Откройте страницу по HTTPS в современном браузере.";
+      showMessage(
+        "Не удалось проверить ответ. Откройте страницу по HTTPS в современном браузере.",
+        "wrong",
+      );
     } finally {
       setBusy(false);
+      returnFocus(focused);
     }
+  }
+
+  // Returns the first unsolved puzzle, or the final message.
+  async function restoreProgress() {
+    try {
+      const digest = await payloadDigest(payloadText);
+      store = createProgressStore(progressPrefix(location.pathname), digest);
+      store.removeOlderBuilds();
+      const saved = store.load(payload.stages.length);
+      if (saved.length > 0) {
+        showMessage("Восстанавливаем прогресс…");
+      }
+      // A stage opens only with all earlier answers, so the last one that opens
+      // proves the others, and a good store costs one key derivation.
+      for (let count = saved.length; count > 0; count -= 1) {
+        const answers = saved.slice(0, count);
+        const content = await decryptStage(payload, answers);
+        if (content !== null) {
+          solved = answers;
+          return content;
+        }
+      }
+    } catch {
+      // The browser cannot decrypt. The first check reports this to the player.
+    }
+    return payload.first;
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     return button.disabled ? undefined : checkAnswer();
   });
+  hintButton.addEventListener("click", () => toggleHint(hint.hidden));
+  // Not confirm(): the browsers inside messengers can suppress it.
+  restartButton.addEventListener("click", () => {
+    toggleRestart(true);
+    restartNo.focus();
+  });
+  restartNo.addEventListener("click", () => {
+    toggleRestart(false);
+    restartButton.focus();
+  });
+  restartYes.addEventListener("click", () => {
+    store?.clear();
+    solved = [];
+    showStage(payload.first);
+    stageTitle.focus();
+  });
 
-  // A reload can restore the busy state of the previous page.
-  setBusy(false);
+  createPaws();
   document.title = payload.title;
   document.getElementById("quest-title").textContent = payload.title;
-  showStage({ kind: "puzzle", ...payload.first });
+  setBusy(true);
+  showStage(await restoreProgress());
+  // This also clears a busy state that a reload restored.
+  setBusy(false);
 }
 
-// Node.js tests evaluate this script without a document to reach the pure
-// functions, which are globals of a classic script.
+// Node.js tests evaluate this script without a document to reach the functions
+// above, which are globals of a classic script.
 if (typeof document !== "undefined") {
   startQuest();
 }

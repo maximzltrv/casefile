@@ -31,7 +31,11 @@ def test_payload(page: Page) -> None:
         "version": 1,
         "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": FAST_ITERATIONS},
         "title": QUEST.title,
-        "first": {"title": QUEST.puzzles[0].title, "text": QUEST.puzzles[0].text},
+        "first": {
+            "kind": "puzzle",
+            "title": QUEST.puzzles[0].title,
+            "text": QUEST.puzzles[0].text,
+        },
     }
     assert len(stages) == 3
     for stage in stages:
@@ -83,6 +87,17 @@ def test_content_security_policy_matches_the_inline_blocks(page: Page) -> None:
     assert tags.index("meta") + 1 < min(tags.index("style"), tags.index("script"))
 
 
+def test_no_meta_can_navigate_away(page: Page) -> None:
+    # A refresh leaves the page, and the Content-Security-Policy does not stop it.
+    values = [
+        (element.tag, (element.attrs["http-equiv"] or "").lower())
+        for element in page.elements
+        if "http-equiv" in element.attrs
+    ]
+
+    assert values == [("meta", "content-security-policy")]
+
+
 def test_page_metadata(page: Page) -> None:
     assert page.find("html").attrs["lang"] == "ru"
     assert page.find("meta", name="robots").attrs["content"] == "noindex, nofollow"
@@ -93,14 +108,21 @@ def test_page_metadata(page: Page) -> None:
 
 
 def test_page_loads_no_resource(page: Page) -> None:
+    names = {
+        "src", "href", "xlink:href", "action", "srcset", "data",
+        "poster", "formaction", "background", "ping",
+    }  # fmt: skip
     references = [
-        value
+        (element.tag, value)
         for element in page.elements
         for name, value in element.attrs.items()
-        if name in {"src", "href", "action", "srcset", "data"}
+        if name in names
     ]
+    symbols = {f"#{element.attrs['id']}" for element in page.elements if element.tag == "symbol"}
 
-    assert references == ["data:,"]
+    # A drawing refers to a symbol of the same page.
+    assert {value for tag, value in references if tag == "use"} == symbols
+    assert [value for tag, value in references if tag != "use"] == ["data:,"]
     assert not re.search(r"url\(|@import", page.find("style").text)
 
 
@@ -132,11 +154,9 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
         "sendBeacon",
         "WebSocket",
         "import(",
-        "localStorage",
         "sessionStorage",
         "indexedDB",
         "cookie",
-        "location",
         "history",
         "console",
         "<!--",
@@ -144,3 +164,39 @@ def test_answer_field_cannot_reach_a_url(page: Page) -> None:
 )
 def test_script_avoids(page: Page, forbidden: str) -> None:
     assert forbidden not in page.script
+
+
+def test_script_only_reads_the_path_of_the_url(page: Page) -> None:
+    # As a function argument. An assignment would open another page.
+    assert re.findall(r".location.*", page.script) == ["(location.pathname), digest);"]
+
+
+def test_script_reaches_the_storage_in_one_place_only(page: Page) -> None:
+    assert page.script.count("globalThis.localStorage") == 1
+    assert not re.search(r"(?<!globalThis\.)localStorage[.\[]", page.script)
+
+
+def test_reduced_motion_stops_every_animation(page: Page) -> None:
+    style = page.find("style").text
+    normal, reduced = style.split("@media (prefers-reduced-motion: reduce)")
+
+    assert "animation: " in normal
+    assert "!important" not in "".join(re.findall(r"(?:animation|transition)[^;]*;", normal))
+    assert re.search(r"\.snow {\s*display: none;", reduced)
+    # The rule covers every element, so a new animation cannot escape it.
+    assert re.search(
+        r"\*,\s*\*::before,\s*\*::after {"
+        r"\s*animation: none !important;\s*transition: none !important;\s*}",
+        reduced,
+    )
+
+
+def test_every_control_is_large_enough_for_touch(page: Page) -> None:
+    style = page.find("style").text
+    rules = dict(re.findall(r"^(\S+) {([^}]*)}", style, re.MULTILINE))
+
+    # 2.75rem are 44 CSS pixels at the default font size.
+    assert "min-width: 2.75rem;" in rules["button"]
+    assert "min-height: 2.75rem;" in rules["button"]
+    assert "min-height: 2.75rem;" in rules["#answer"]
+    assert "height: 2.75rem;" in re.findall(r"^\.shift input {([^}]*)}", style, re.MULTILINE)[0]
