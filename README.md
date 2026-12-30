@@ -38,7 +38,7 @@ Each kind except `text` and `envelope` needs a table with its parameters, for ex
 | Kind | The player | Parameters | `answer` |
 |------|------------|------------|----------|
 | `text` | types the answer | none | required |
-| `cipher` | finds the shift that decodes a message, then types the answer | `message`, `shift` | required |
+| `cipher` | finds the shift or the key word that decodes a message, then types the answer | `message`, `shift` or `key` | required |
 | `logic` | makes notes in a grid, then types the answer | `rows`, `columns`, `clues` | required |
 | `lock` | turns dials with symbols | `symbols`, `combination` | derived |
 | `melody` | plays notes on eight bells | `notes`, `labels` (optional) | derived |
@@ -53,8 +53,21 @@ If the answer is derived, the build makes it from the parameters and rejects an
 - `message`: the clear text. The page holds only the encrypted text. Russian and
   Latin letters shift within their own alphabets (33 and 26 letters). Other
   characters, digits included, stay readable.
-- `shift`: an integer, but not a multiple of the alphabet size. If the message
+
+Add exactly one of these parameters:
+
+- `shift`: all letters move by the same number of steps, and the player turns a
+  control. An integer, but not a multiple of the alphabet size. If the message
   has Russian and Latin letters, the shift must be from 1 to 32.
+- `key`: each letter moves by the next letter of a key word, and the player types
+  the word. One word of 3 to 16 letters, only Latin or only Russian. It cannot hold
+  `ё` or consist of only the first letter of the alphabet. The message must hold a
+  letter of the same alphabet. Letters of the other alphabet stay readable.
+
+The page does not show the key word or its length, so the text of the puzzle must
+lead to the word. For example, the text mentions an object and says that its name is
+the key. Use the form of the word that the player will type. The key field ignores
+case and reads `ё` as `е`.
 
 **`logic`**
 
@@ -183,7 +196,7 @@ of these:
 
 - The title of the quest and the first puzzle are readable in the page source.
   This includes the hint and what the widget shows, but not `message`, `shift`,
-  `combination`, `notes` or the correct order.
+  `key`, `combination`, `notes` or the correct order.
 - The other puzzles and the final message are encrypted with keys derived from
   the answers.
 - Anyone with the page can try answers offline, one stage at a time. Stage 1
@@ -202,8 +215,9 @@ of these:
   | `melody`, 3 notes | 512 |
   | `melody`, 5 notes | 32 768 |
 
-  A `cipher` has at most 32 shifts, and the clues of a `logic` puzzle usually lead
-  to one of its few labels.
+  A `cipher` with `shift` has at most 32 shifts. A key word is a dictionary word, and
+  the text of the puzzle leads to it. The clues of a `logic` puzzle usually lead to
+  one of its few labels.
 - If the final message must stay private, end the quest with an `envelope` puzzle
   and a strong answer. A strong answer has at least four words. Draw them at
   random from a list of several thousand words; do not choose them yourself. They

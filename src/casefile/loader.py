@@ -17,6 +17,7 @@ from casefile.kinds import (
     NOTES,
     RUSSIAN_LETTERS,
     holds_letters,
+    shift_by_key,
     shift_letters,
     shuffle_items,
 )
@@ -44,6 +45,8 @@ _ANSWER = re.compile(r"[A-Za-zА-Яа-яЁё0-9 ]+")  # noqa: RUF001
 _LATIN = re.compile(r"[A-Za-z]")
 _CYRILLIC = re.compile(r"[А-Яа-яЁё]")  # noqa: RUF001
 _WORD = re.compile(r"[A-Za-z]+|[А-Яа-яЁё]+")  # noqa: RUF001
+# The page folds "ё" in the key field, so a key with this letter could never match.
+_CIPHER_KEY = re.compile(r"[A-Za-z]{3,16}|[А-Яа-я]{3,16}")  # noqa: RUF001
 
 # In characters. Longer strings do not fit the widgets on a phone; an emoji can
 # take ten characters and more.
@@ -168,9 +171,36 @@ def _parse_widget(table: Mapping[str, object], where: str) -> tuple[Widget | Non
 
 
 def _parse_cipher(data: object, where: str) -> tuple[Widget, None]:
-    table = _table(data, ("message", "shift"), where)
+    table = _table(data, ("message", "shift", "key"), where)
     message = _text(table, "message", where)
-    shift = table.get("shift")
+    if ("shift" in table) == ("key" in table):
+        raise QuestError(f"{where}: exactly one of 'shift' and 'key' is required")
+    if "key" in table:
+        ciphertext = _encrypt_with_key(message, table["key"], where)
+        return CipherWidget(ciphertext=ciphertext, keyed=True), None
+    return CipherWidget(ciphertext=_encrypt_with_shift(message, table["shift"], where)), None
+
+
+def _encrypt_with_key(message: str, key: object, where: str) -> str:
+    if not isinstance(key, str) or not _CIPHER_KEY.fullmatch(key):
+        raise QuestError(
+            f"{where}: 'key' must be one word of 3 to 16 letters,"
+            " only Latin or only Russian without 'ё'"
+        )
+    alphabet = RUSSIAN_LETTERS if holds_letters(key, RUSSIAN_LETTERS) else LATIN_LETTERS
+    if set(key.lower()) == {alphabet[0]}:
+        raise QuestError(
+            f"{where}: 'key' must not hold only the first letter of the alphabet:"
+            " it changes nothing"
+        )
+    if not holds_letters(message, alphabet):
+        raise QuestError(
+            f"{where}: 'message' must hold at least one letter of the alphabet of 'key'"
+        )
+    return shift_by_key(message, key)
+
+
+def _encrypt_with_shift(message: str, shift: object, where: str) -> str:
     # TOML booleans arrive as bool, a subclass of int.
     if not isinstance(shift, int) or isinstance(shift, bool):
         raise QuestError(f"{where}: 'shift' must be an integer")
@@ -192,7 +222,7 @@ def _parse_cipher(data: object, where: str) -> tuple[Widget, None]:
             f"{where}: 'shift' must be from 1 to {len(RUSSIAN_LETTERS) - 1}"
             " if 'message' holds Russian and Latin letters"
         )
-    return CipherWidget(ciphertext=shift_letters(message, shift)), None
+    return shift_letters(message, shift)
 
 
 def _parse_logic(data: object, where: str) -> tuple[Widget, None]:

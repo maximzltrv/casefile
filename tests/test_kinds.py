@@ -197,7 +197,7 @@ def test_parameter_table_for_another_kind(kind: str) -> None:
 @pytest.mark.parametrize("kind", PARAMETERS)
 def test_parameters_must_be_a_table_with_known_keys(kind: str) -> None:
     allowed = {
-        "cipher": "message, shift",
+        "cipher": "message, shift, key",
         "logic": "rows, columns, clues",
         "lock": "symbols, combination",
         "melody": "notes, labels",

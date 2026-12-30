@@ -16,10 +16,11 @@ STAMPS = ("star", "heart", "plane")
 
 @dataclass(frozen=True, slots=True, repr=False)
 class CipherWidget:
-    """A shift tool with an encrypted message."""
+    """An encrypted message and its tool: a shift control or a field for the key word."""
 
     kind: ClassVar[str] = "cipher"
     ciphertext: str
+    keyed: bool = False
 
 
 @dataclass(frozen=True, slots=True, repr=False)

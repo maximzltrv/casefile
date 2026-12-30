@@ -850,10 +850,12 @@ th {
   font-weight: 600;
 }
 
+.keyword,
 .own {
   margin-top: 0.75rem;
 }
 
+.keyword input,
 .own input {
   display: block;
   width: 100%;
