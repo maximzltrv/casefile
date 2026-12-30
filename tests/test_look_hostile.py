@@ -250,3 +250,90 @@ def test_progress_text_is_visible_during_the_restore(run_app: RunApp, page: Page
     # Also before the final message, which hides the row of this text.
     (waiting,) = result["decrypting"]
     assert (waiting["message"], waiting["resultRow"]) == ("Восстанавливаем прогресс…", True)
+
+
+# The New Year look with the drawings, final gate.
+
+
+def rem(text: str, name: str) -> float:
+    """Return the first length of a declaration."""
+    found = re.search(rf"^\s*{name}: (-?[\d.]+)(?:rem|;)", text, re.M)
+    assert found, name
+    return float(found[1])
+
+
+def test_result_row_has_room_for_two_lines(example: Page) -> None:
+    # The hint of an incomplete melody takes two lines on a screen of 320 px. If the
+    # row is lower than two lines, the message moves the buttons below it.
+    font = re.search(r"font: ([\d.]+)rem/([\d.]+) ", rule(example, "body"))
+    assert font
+    assert "font" not in rule(example, "#message")
+
+    line = float(font[1]) * float(font[2])
+    assert rem(rule(example, ".result"), "min-height") >= 2 * line
+
+
+def test_long_word_of_the_quest_name_moves_the_mascot_away(example: Page) -> None:
+    # `anywhere` lets the browser cut the word to keep the mascot in the same row.
+    heading = rule(example, "h1")
+
+    assert "overflow-wrap: break-word;" in heading
+    assert re.search(r"flex: 1 1 \d+rem;", heading)
+    # A minimum width of zero has the same effect.
+    assert "min-width" not in heading
+    assert not re.search(r"margin[^;]*-\d", heading)
+
+
+def test_magnifying_glass_stays_on_the_page(example: Page) -> None:
+    # The glass is outside the view box of the paws, so only the margin keeps it from
+    # the edge of the screen and from a horizontal scroll.
+    (paws,) = (e for e in example.elements if e.attrs.get("class") == "mascot-paws")
+    (glass,) = (
+        e.attrs for e in example.elements if e.tag == "circle" and paws in ancestors(example, e)
+    )
+    box = float((paws.attrs["viewbox"] or "").split()[2])
+    edge = float(glass["cx"] or 0) + float(glass["r"] or 0) + float(glass["stroke-width"] or 0) / 2
+    mascot = rule(example, "#mascot")
+    margin = re.search(r"margin: 0 ([\d.]+)rem ", mascot)
+
+    assert margin
+    assert (edge - box) / box * rem(mascot, "width") <= float(margin[1])
+
+
+def test_success_shows_the_ring_and_the_glow(example: Page) -> None:
+    # Both boxes are transparent until the state of the card changes.
+    assert "opacity: 0;" in rule(example, "#card::before,\n#card::after")
+    assert "box-shadow: 0 0 0 4px var(--gold);" in rule(example, "#card::before")
+    assert "opacity: 1;" in rule(example, "#card.solved::before")
+    assert "animation: glow " in rule(example, "#card.solved::after")
+
+
+def test_style_sheet_hides_only_known_elements(example: Page) -> None:
+    style = re.sub(r"/\*.*?\*/", "", example.find("style").text, flags=re.S)
+
+    hidden = {
+        selector.strip()
+        for selectors in re.findall(r"([^{}]*){[^{}]*display: none[^{}]*}", style)
+        for selector in selectors.split(",")
+    }
+    assert hidden == {
+        "[hidden]", ".face-happy", ".face-puzzled", ".happy .face-calm", ".puzzled .face-calm",
+        "#step:empty",
+        # Only with reduced motion.
+        ".snow",
+    }  # fmt: skip
+
+
+def test_style_sheet_holds_no_dead_name(example: Page) -> None:
+    style = re.sub(r"/\*.*?\*/", "", example.find("style").text, flags=re.S)
+    selectors = " ".join(re.findall(r"([^{}]+){", style))
+    ids = {element.attrs.get("id") for element in example.elements}
+
+    assert set(re.findall(r"#([a-z][\w-]*)", selectors)) <= ids
+    assert set(re.findall(r"(--[\w-]+):", style)) == set(re.findall(r"var\((--[\w-]+)\)", style))
+    assert set(re.findall(r"@keyframes ([\w-]+)", style)) == set(
+        re.findall(r"animation: (?!none)([\w-]+)", style)
+    )
+    # A drawing that nothing uses is dead too.
+    symbols = {f"#{e.attrs['id']}" for e in example.elements if e.tag == "symbol"}
+    assert symbols == {e.attrs["href"] for e in example.elements if e.tag == "use"}
