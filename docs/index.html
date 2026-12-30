@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OaR6RohBUTt4JNegbl/IBazrQnypJxXBZK9FES3fN7I='; style-src 'sha256-0Wo0xQZNEy2sDXsmTz2VAr6k8XBV/wk/dSKf6+thg7E='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VLNgU79bTQXqJGlwKMlF7bwPDypl2MYCzcGPD/oHY8s='; style-src 'sha256-fudBEizT2QHcutdBk+s5SL44rLONLaU8nyznNHGgEac='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1733">
 <meta name="robots" content="noindex, nofollow">
@@ -585,12 +585,26 @@ button:disabled {
   text-align: center;
 }
 
+.keep-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
 #print-button {
   min-width: min(100%, 11.5rem);
   padding: 0.625rem 0.75rem;
   border-color: var(--gold);
   background: var(--gold);
   font-weight: 600;
+}
+
+#change-button {
+  padding: 0.625rem 0.75rem;
+  border-color: #9db4dd;
+  background: var(--night);
+  color: #eef3ff;
 }
 
 #print-help {
@@ -813,9 +827,214 @@ th {
   margin: 0 auto;
 }
 
-/* Paper: only the card, on one A4 page. The page has no margin, because a browser prints
-   the address of the page there. The lengths follow the font size of this block and not
-   the text size of the phone. */
+/* The questions about the trip */
+
+.options,
+.months {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Three months in a row, or fewer with large text: four times 28% and the gaps never
+   fit. */
+.months {
+  grid-template-columns: repeat(auto-fit, minmax(max(4.5rem, 28%), 1fr));
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 0.375rem 0.375rem;
+}
+
+.months button {
+  padding: 0.25rem 0;
+  font-size: 0.9375rem;
+}
+
+.year {
+  margin: 0;
+  padding: 0.25rem;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: var(--red);
+  color: #fff;
+  font: 600 1.375rem/1.4 Georgia, "Times New Roman", serif;
+  text-align: center;
+}
+
+[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #dcefe0;
+  box-shadow: inset 0 0 0 2px var(--green);
+  font-weight: 600;
+}
+
+.keyword,
+.own {
+  margin-top: 0.75rem;
+}
+
+.keyword input,
+.own input {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.next {
+  flex: 1 1 auto;
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The choice on the certificate and the boarding passes */
+
+dl,
+dd {
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+#choice {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0;
+  border: solid var(--gold);
+  border-width: 2px 0;
+  font: 1.125rem/1.45 Georgia, "Times New Roman", serif;
+}
+
+#choice div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+#choice dt {
+  min-width: 4rem;
+}
+
+#choice dd {
+  flex: 1 1 9rem;
+  font-weight: 600;
+}
+
+.pass {
+  margin-top: 1.25rem;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.pass-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 1rem;
+  border-bottom: 3px solid var(--gold);
+  background: var(--red);
+  color: #fff;
+  font: 600 1.375rem/1.3 Georgia, "Times New Roman", serif;
+}
+
+.pass-head p {
+  margin: 0;
+}
+
+.pass-guest {
+  flex: none;
+  width: 3.25rem;
+}
+
+.pass dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: 0.625rem 1rem;
+}
+
+.pass-main dl > :first-child {
+  grid-column: 1 / -1;
+}
+
+.pass dd {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pass-main,
+.stub {
+  padding: 0.875rem 1rem;
+}
+
+.pass-main .note {
+  margin: 0.875rem 0 0;
+}
+
+/* The perforation is above the stub, or beside it where the pass has the room. Paper has
+   it always: this width depends on the text size of the browser. */
+.stub {
+  border-top: 3px dashed var(--line);
+}
+
+.bars {
+  height: 3rem;
+  margin-top: 0.875rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 2px,
+    transparent 2px 5px,
+    var(--ink) 5px 9px,
+    transparent 9px 11px,
+    var(--ink) 11px 12px,
+    transparent 12px 16px,
+    var(--ink) 16px 19px,
+    transparent 19px 21px
+  );
+}
+
+@media print, (min-width: 36rem) {
+  .pass-body {
+    display: flex;
+  }
+
+  /* Two fields in a row, like on a phone. */
+  .pass-main dl {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pass-main {
+    flex: 1 1 0;
+  }
+
+  .stub {
+    flex: 0 0 9rem;
+    border-top: 0;
+    border-left: 3px dashed var(--line);
+  }
+}
+
+/* Paper: the card on one A4 page and the boarding passes on the next one. The page has no
+   margin, because a browser prints the address of the page there. The lengths follow the
+   font size of this block and not the text size of the phone. */
 
 @page {
   size: A4 portrait;
@@ -896,6 +1115,15 @@ th {
 
   #finale {
     gap: 2.5rem;
+  }
+
+  #passes {
+    break-before: page;
+  }
+
+  .pass {
+    margin: 0 0 14mm;
+    break-inside: avoid;
   }
 
   .guest {
@@ -1030,6 +1258,7 @@ th {
 <h2 id="stage-title" tabindex="-1" aria-describedby="step"></h2>
 <div class="letter">
 <p id="stage-text"></p>
+<dl id="choice" hidden></dl>
 <p id="signature" hidden></p>
 </div>
 <div id="finale" aria-hidden="true" hidden>
@@ -1079,8 +1308,19 @@ th {
 <p id="hint" hidden></p>
 <noscript><p>Для квеста нужен JavaScript.</p></noscript>
 </article>
+<section id="passes" aria-label="Сувенирные билеты" hidden></section>
+<div id="pass-drawing" aria-hidden="true" hidden>
+<svg class="pass-guest" viewBox="12 10 96 118" aria-hidden="true" focusable="false">
+<use href="#shiba-head" y="18" width="120" height="112"/>
+<use href="#face-happy" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="33" y="12" width="56" height="47"/>
+</svg>
+</div>
 <section id="keep" aria-label="Печать" hidden>
+<div class="keep-buttons">
 <button id="print-button" type="button">Сохранить PDF</button>
+<button id="change-button" type="button" hidden>Изменить выбор</button>
+</div>
 <p id="print-help" role="status">Окно печати не открылось? Сделайте снимок экрана или откройте ссылку в Safari или Chrome.</p>
 </section>
 <section id="restart" aria-label="Прогресс" hidden>
@@ -1092,7 +1332,7 @@ th {
 </div>
 </section>
 </main>
-<script type="application/json" id="payload">{"version": 1, "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 600000}, "title": "Дело о новогоднем ключе", "first": {"kind": "puzzle", "title": "Надпись на стекле", "text": "Мороз нарисовал на окне узор, а кто-то дописал под ним строку.\nКаждая буква в ней сдвинута по алфавиту на одно и то же число шагов.\n\nПодберите сдвиг и введите два последних слова надписи.", "hint": "Сдвиг больше трёх, но меньше десяти.", "widget": {"kind": "cipher", "ciphertext": "Папщл йпчтёфкъ ъ шщжчвь южшхи"}}, "stages": [{"salt": "tcFMDQkU8IkAeQnqV0j7bw==", "nonce": "dNP3ewhoC3Hg4xCL", "ct": "kA6+f4cFBqRjBKe5eiTJ2PmhMLa/SCDz7zZ4eR43a9Bh5zGMzEk1s6P9LHRlFjs34qyD0xsAQkP24OzcHtsLsjJq3mXdpg1Ch4aIAkD9yupsRx9+fUE6QQsrj+RBikAYWDSw4Cejl63cErmei2cQRas9NfjlVY0xLl32MUB8rNGOZrp4437VTAHLT+FFyTfVqrBV0PB6/OFBYFsZk/BPYaWYIrOeH27YSOu5QonLIdZQn4KkGiSM3zI0LmPHFYH0GNEa0P5ZwHLrfNDzxORerQtp8XYbeMMo7qpf9GP49zbl0ATxxtkTpnkhtXzrzf2MAlK4XRKtAw78wT2KHqxJUxsipVP4o0slDEUEnJlWATvza8OLBBZsxw8a7sRZADgznY/kPePkGjaZ8it8BaXtyS4k+kM8VJMqVg08XsjYhMKugMQqww7PcVDqdltwzkjU7ekYlHWZnqmnR4+7J1UJJJ2aMj4ndAijNGfzbeF9H6iHLBtVIBjGhcCIQgkdoLTS0LyvfM25nc/LAlJdyRA0lH2w8MQfSHLupJbUVv60kGWDs0lipsfb+aUriodSNg2r0YdRI7hMHhmPN5XVjCKUAJTDNRKxnc0UIumYJPZUtrE/sDkd8q6hsNUTK1ku0AeLi/y2M6p/aliSP+641FkjZYZZ1Ze71kDIgJZN6ZjdIxjtpHFExpo1SOruPLLLTEGd35tYh6n1L0pz9C0jqCCvuuCbs/is2+3PDr5LmqyfPr12cpilCfOL/WWXF7v851KkXaTrmko0d5T2TUSypGqyQxRoFKgAbuFJBIO2H16pM9AyzpPIBjaNSA2JPyez6sOzevBVa3SMgNPZBQhAxLU2oABNpgLTXYXNW9T4Es7INZUa3ZSimudYwvLXLuedjX7EVPXU/Lq4z0QR1cqE+lGLOir8pE8r7w8BQHfR+9G6NC9HPa0ykwIw2/5nceS2CxE13BTDcirzfgvjbl3z7FIY7bGC+3qJgkkG9DLhgl5ElmrkdmFBZJsP0bJlLF5JpUZnUQ9oRPwjkgI18lCGqDKOWkxWKbYoYQGlvV/9jWtEx1KESpJ6PsLFzpfOa8tguIo911Zag/35hm+94CtiXovVQH30Swfm7zh/13TdMx2s2To3trPsmn4mpsmA9ObtSupK8aukwFXcF0utSM4pWZQd20CBfjpVybPYoElpfkqtUOcCfuro+iPJGgc1d9YJ9onMD19Xtb6yFa+DWAskusz50EgXi874UnjqCnKlAsUgXLimhNDc2kqLIvdK3Q+Rn6oyPntcSU2aJOq9+/tzo+GiSi40TbjnVcGiFCeVTi0H7SUnN5tTS3BH4g7gSUswvg7iGbs+96Vrsvth241atIBDArncH29ob2Y8NIyD9mHx8as="}, {"salt": "Wym4TvAu8nLQfXeHAKDPsg==", "nonce": "DYGm71MfSrFIw2+t", "ct": "xvizgSVLR7o1zGy4dyuk35RI66y+TWQnBcFvY8KgYMoePJ1MWxR8ytRmAvPQ6Dwa3eMOG7WT5Dg9G0Ttu42bHrEw50VKVYh4EeQNQ0EqmDsbEVrxt9xr+TZpehrEcNguLUg+5xSI0scmIAztjszjIVBA5/R+u1d1cZlC253QtRQClclyndH8NHyty2SWTc6gXPfvcKPamRcgZzcE3PNsIzv8PA9jnjM5IEqNFhFQJ9W/iJgP11OkmNPZCeJ2HUctdtcmWpnvJ1Abiv2cW+wFCPLBdOxw2BWNE58j1tjbBMspPz/PF0IVEQAD9daw+1+1r6U5/wZq+ckg/YZJBRUs4Az+4Lj1xdGuKAeACBodVzGRqqhb+TgM9l0so/ZZWWzNoDQOHFZ51fIc8wV1Gn3w77nIuDjYFRjGgHuXqRA9q6dRddp6yNXWr+chDEV20JTGFT5iUdJJGb8yOZhA4dcVHARP/BEO/vUBjtIBd1xsfHgvy5aqxyTG6mG+FhgPvCHrvmo/av2LVNonBQ4UsiZgpDikvv1tRRqLO8YPYUj1d8zW6pEGtG/spxTj3MN7oLIKuYzlRgqR1BcLWaWJydke7cFAbDzhJgsI6uI3nqrXs0993pOimHif8fwrEzLUrqEWOnnp6VTwIZI3MVcbIrVw4LV22VOSQQbzNuOyB8IKIicbeRbjIUwMWzxNa49dFX0XGANxrLste/Ur0gEekyPSUqnA9rTNbyRltC4DPQF5hgwphpAqLnJJRi4i3TcT7wpsNjPebsp79ucup8NUqFQNHYn6ZVdjWH6x6Ayn0rHZR7OpSb8eTOcVNiWz9vRoOh1gZTba6u+VgSMBUjUU+S94uOUO1gkuoOzbLEW0CuCiqwHdNlayTjJzyukxQ4/y8ipr6Zzu1MN75ejPzudj2IZWpb/90I1IlvglMeRcm+fOSh/LRxquQIMK+H79Je/b/5CtuKUDqD2XcD7lhty2BKV58qUrDW2deofxMPh408YFre6NbnyF08Tz/cnu0LwegyuYv9SgmKfM340gk+Xy2CVluZVPdUulrwirx0WpHUrz7toJNFUJFWa6hAxcaraE2LJwn1rE6vyXu7FgT+rrJJqhazMa7ireQjIOIoqrirQ0/57rfROIanRTTdO2zr8J7dknsdOsdub41TUOQ/A5q7gEycLWib4ke5cPl0OLNJCIdEQA8ipuMrrsdU5MmrcirDFurhRxhxuTWfg8LIp3HO/Bya/Nh2U7aW23s941nVR82jwog9Ym+fs6wvCz6WGo7Km0w6z0zTlb9XNNb0zllHWiuZ7S2JMF2VrgWQNPkOTMXD7wdNmNdst2vKsETkHoNYjV9Pv0PswUZRfrG4fvJURgk4xEjYSLI55N4zYdBuTS3eE="}, {"salt": "AOyFT3Jer0nZumPAbscwfg==", "nonce": "4XFBqCUfZxAoN/jz", "ct": "Nhn4GTw8jXl+CIfarUUn8mJN0w87QBhGpt/cm7kMRWwPaav9JXv/FadwtgNDSgbnAqKIBG3G84uSlmNLCiB3NrkuXTVvYwf8PTyFYk0pq+QYm2+V5h7c5Lx/GhwJXK2uyke+wruMVLMzzLH2tbn485nmBiNkSJYHfKyrxmWJQXNmGw14sJJuYsTVHpZeCeFtf3100aiZ1bgBN2yynAsM+KcFx3f2SidIHZ4lPBmaL7tIeGmp9c6rUsCOxXRDadcADzeYRwlZnkPzZSKTTleLsHO0x5QIaY6WpRCzTe/EYwPcvzu+FEq89O/pLSjcfTGAlvsR20yYfshWuicgpElLwJskHRegQFW6wiYNBNYtCtNCoVWJ6qeVN9NVDJJX6Uti92HqXkipyOeHyJAMvEaXrkCIq6oetNVQLYusiTt+4KjnSTMjWwQ3t9xhQiBItkInzdgnhx8wPKoLQt0msOc+0kz6MKQPtNMIVneis/tKrg3tBXbgqefo7XpWlS6qzrhn0gXLTqO+q1C4e4x0ONI+jOf+NgQ5bjtyrs4A6EBcMRFhQ8rjIWndZ6/kjytr/uOj1udlRHDRSiRSVAAxJfroxxEYKq+zEe5Za0T+61y9OYP9436Sx7MrApZlOd7JS04vcf3U2E4veB25i/1qWhCBFVXPqSB4zaIhaTLxG2ukfwxSmH0LJPCFClyRc3RD7BHbmCbfOk8hGSANPTuDf3bS76l2em3fmp1FgS5/AelgzRbEDmjxUe3olB7k3xsTdknQMP9MR3uwudEiAvHV246n4Mo3uCuwNqXVl/BCfpeS6mtWgrFSyFe6lSiOD+0/igIVyKNVWqI0KG/u51vEaPGTYjhkO/xt2NIGZcM62kwpjLqPZkZK1URD5EewSj3U7iT6qVQg0ZayOXkvo/226pepykC8igWkNrEcuc/FuKRIsQtR4YFyb0XOX+vSKGKpqCdnrNbLq0GSL624O82pWWfcNiXRLEvDedDdzdexp/Z3uGIxaOOoe9F6JYmVHYMCgiJ2BHv6It1l2/ucSV8oHbUeY4Ff6/ADkIbCF3OHeDyWKsPXTwAZN5ywGEefT+A6ecXXqv4WDBkaBbSNH0xLA/v04+68u8vl5m26QfpXi1aj8ie6ZxG9Ea4H7W0xRd3CfRPMNX43rCE8kjSHUfMfzK5Ochbt4z85mlH1Sdt+MS4HEGb2wiLFyF7z47ZzKGwXQG5xaoacB1v8l7HT/+VFKASZvCu7hbHKm2DZnbKgVDr3xB4IKi1YDjSteCzBbXSrX4QtOqQPOntS0/WmF9HSVQrBJSIby1sdaGKF2EJO/E1dPcqXbCdxXpG1M90rqwkP2sojJbNwbU5uGkBAUvdhWFbCRNCeEe4WTxIyYCl5QnpJvJw="}, {"salt": "kVdW33VVKT/szj4vBo6Dqg==", "nonce": "5wLPicHyXuFbxL+s", "ct": "9+pOydZYtnd1YvUphw2KrO1jSBDxhCWwMCfsTyEjklD6uld8Go9VAPbgPimcq0fptG7dy8spts8yzMxxO4f+k43qxWxCJzTKH6PXMGjACp3ubcpNn5dIcm32DQFHihErm5U/W2bziefET0Fat7oxYgCGX15YoeR1wB8pPAsPAAv+Cm9y0NIwv8cu6Rjv5kFM8zVIhPPqqaL2QRruUovIpzbYQgmGNzBy1qktsJSqwSj1scCxRwbYQjU9T4xh7So4S5XEXzFgrURsi2B4nhIuRbaTyJLGgCPhBF3wyWX7dfuNHWcAakVxNr4ARDDCx4ppVu3I8udu8ero7RRh8d7rJhTbxW1YlZr4i4CJ4K2eQ5KrwepRFk2iJPMugynXdUcU26wJ6wnZpugBj/PoJRB1qmgWy1N29Rq/XRLgV8qGQG0CwhplVA3nrNX5kXwmpUtftgrD/F75IUc14jVOnf9lMLB6KoIFy3QnC910255qONYP7SKTJ7LQHU7vVeTWh2/zvcIHpHd9d2DIlw3g8cX8Pbpbylsolt0srw133LDXWfklBSaziRjjsNDkl3LvpPe0axn0RifiEh7Y+6IPixtpIKp862qr+7bWOoQvWT+TeSNgAn8NbcNjbpMM1YnNtxHiCngCm/4nRiirjL0pxRsYL/JMg3EsSuK1klUv1vE4yLIsDgSV8bnLUgmy7iTi6yQvev/aeNh+CugaNRCaqXpjBtRwKBXmemgvRW0Vgq8LKCdOcRbZDdk007au8iICj8Lr1JHktGm+l5IRYJ6hBFZgNbZl7A5tCjafLSSDlfj/6yG5t1Hij2K6DADQWdNDdaq9awXwjMQpKdBRW60TEdSAWryRV5+Eh6GOzWHkIy4G1cXr/AyZEq3saaTgtxQAt11d3DnPmy896FMBQUhTEC2KYD/2RmJc8S4JqVpwqgGqttuwE0i0v6fkWd3VFBeCcCNDKfVgxW2xgfh+iTo1NivjTHArxbsaDxmLnRdZ5YQKzkVc/AXey+QYW2Hc/K9d35kFTd9slhht/gKkgqbdKATSVK6zIFnuFVi6FDiLxIp4V0TpzNPEDEXVjKWtiavVk3m4dhB5HHbYtLiSlPaIEwqdPl5vJQ5Vu6/T0+2PMkfFnBFEkUrCnIMdS2DGR4z+G587C79bnqmpI3iSwh7pHRmi8A9YmoCmBZvQ7qFeoEmQ7VaiPY/TjH1iEg1sFGwS8Gz35AZxSNJB2diT9lckSnMzkRCEwj000UVsji7sNmO5N3oyekuBW3hkqRpok3tiWoWejxWVk4Oq58Wq7P/cBm2lg/eF5lP7PkttsBTT8SXcCWwURtgW6LeI2ZaZcMcfo2bM0Iijzm/hYaZYnrgPTk6b56ykIzt6mNDGuwLoaR9s5ag="}, {"salt": "wVBkHP/kcvS+TIHYWwukqQ==", "nonce": "/Z0WeAR2ezJdMIvL", "ct": "6n/DUrwEhKI/sksaQ4AKkzvUeJ8Y2xC6r1AVQJdV4SQdVzTwHhTEwc6xJNEHxRuaDzW0tOjxHyggpr5bduVDd/e3gjRPdhMImijddkCTcbnnyUJsvyU4dMrkrgO0ouAUfdWqlPuO1ZsPKb8ZL4qb5mC4/jcdksh9u9kPEMH+BJS6wV//h8iX3l6a8Q2jmYkr6zAmLRJHjfkQviazQEc7YdRv8M4xhWcu3PastLhAGaYzYYbKkDT1onT4AV/+lpPr6Uajv3tNwxFdS7Ys6qvjlQOmPx0zQz6RWYrEC5qTEOgoDHPvhN8EsB/gnzOCBlLpcK0midNz0hoOkZvQLuP7eGJPxtfxmatkydXp4LbwceJtrobQp1XfaiV0kLWLP7JRuyKa6y6gUmt2LvjOyj0MANZuysSFQkApLi+i6CIQ9oGo8/ic0IBMhxMTJL5zcVVkDyB2JykGDrMzhquBwV8EYfkLdn+2mmRSrFluPKnvrXKERTiEH8s40oqVkx/TOjh4l3/YYjvQ0Uyxw00qxhjbod1j04e7CXN2tb9UMt48Pji3DDY05hKuiaorxv6h08fOMQP7Ld8wY5sRQUrjNVuFrGW09wX7VyxS9dRfnXV8h5wkgPvVDrxjARtq28b88trMNOjj5QpKaDLYOJ0ARKUeUa1wxYr94TfhvCWPETAKp4I9fNY7QpJ/SeBQL/qk1Spb8TrPJKWuKOxKXCEPX9K5I1RZKoKUQnLhP6cKBXPPzatKDwtlDnJ5sVnTSnqCmezTW4NoCN6J6KfMi0anbBt7cUEnfUVe2MEeibzdCsx8f4uolnv8hbdECyWYfq8cdHxJ4OQg8bhPQsC7I+evkyEfYlt0KjK0Zi/j+WFmxMy0FW/1oSbUWrXo6103bFhLNXwurc11HbgMNfBL8TlW6Kfcx6V2VBxbfqHbPJUS3G5n9EfyIBq4YbZfQsqt0/dLyAv8GO3B816m7uGdbwz4OtqIuvzYehrdBA5VCMlWQxMkJNwJ3k2Ydg1JaEXlEcCdzlthp0e//WCykiwgY30+/2veIjLCCHcPb8yUzigds/q1l9//sUEJHQrmW+8Yk0Rsym43Z53HUC14kCp8o2utt2pz8VOxv/Ft6l75XqAX0PoCtyIWBl9/qdCpLaCRovIBaVj+oH0I9qZ9Lb33etF9Zx2hfaZoSf+8ZN9Km5KtKbxxQ+D4otGG0jjlnX3fvIOKvAmTicg6RWsqH6IzIjpNOf4081g4I7AftDaD3B+ByE3WQwcXMCPzO/9da8YQblUfOb4rEWdEif323waeY2T6wdC0ACySypn4DqfJIgJwfZQzZa7dovILBiw5gilKrZUCehOUyxQpCfFMYPSNHedtyWBzp/YyqKscw9Enbig4HmwGe6k="}, {"salt": "8ucs69LWTx6917wblkOpaQ==", "nonce": "HWNEsze/75mX+iAb", "ct": "0wTFAa/dqY4+yIQJSqgqBUCQUoG7toptQzhENlJfmmoBC0o4jQbnKk2ThwzfmjQL1QIj8Ow8xWsL/NfnP6A5a7SvTF3oeH5Do2Uvp+gIrKht4uD6/gcApU5Z4GD2zHb9Nh7V0Rdnsc8LRnQYTZEUpNVqWTToEbN5Hfn14ltdJV+F1Zurw/c9qCj1iPpgmd3skc70JBgnyRdbC3lmIiUumrwbAzHXy/PbQBdgZXr2LqRfNWwTN/XFBxGS8wFw7Yl6GyfxP3YnZzvS90u1kXVeSWQBbc+UVtehaQCZ7iBr5uI7kZVWwc5NDquGOF+ALuWF0jcmMX7Se29FhRRXW9T32rHpKgHdTohgz+h3skw2bUijgMJYhu2hYUi4i1Ufue9sTq9a0bdfFhLD4PDQ5acE75HGNPTU6Vao3kI8U+r4GJbkxgIO4cEyWJK8ZaO2HZ0fFW2H85bvAZcYkQTA9Qgt1dVO5Ce6dr1mirS8E5JsuDC0jg8mSPnQv8oGPKdzn4HM9YY2PkQXSZWmFWqkLmodMbRpwOHCCPuGHonBfCRvrxC/biGeI+HK7wJUobn3WBuEr+qnpsDNhy7QbUodAJb6/NoczUr2wGCoHvjddp2Fo69gEo88zMuIwebofh1H2qWDfBZ8FBLwUfn11lK1iL7i63ZfGSLY9OHn21zZgQpW9I5XJoiV5Wf6T+agXDUsq1gjvUiwzLPzg58bEyH255XFuUCBAtdXGZxKpPeoZOXdjibb13lod3mRKWd8j4MRqTNVn9ElUtRYbAEtI6CpehmCHsGl26YhIvrAUKawJmXu6NlfgMJXSWBzIRG0VUU6QY//c4n6ZKJ1WfjT1dLWWFBCSdxG6lUFSNq7up/SmhI4sk6SI5EUqxPOQL59FnZmfEhzMc0AUNxmZ/O137c5M7HlrvKa/chl19ENoAROvAUc+ncvvGEr08mgIPhAIOA7tdG4qrm3mJtvK/1mvhC8iTySMZ/QH22noQmIXzm6q1dO5VKgvRooK4v1mtM4NfyaHaBe6zhsezfxzbCPM+4qftrb/SyLrFhFs+ExuqCf97BgybzArivFhfYqMWDxKTcs8iT3IuZ0S24nBynXma1JLrQmOflJ3oqSEcbHEgI9TO4xWIrJoUx7PPGRvWqNq7i0VJi4UPVnVlz0trw6u62MzMVd2XiFarI0NgzT5cT8iQVCn7j/Tac5om9NbAg9JaBTTmRloqRNU+8hFgujuwNsmJR9F3Bb8GuyH9mRWMOKY/2+CZ6Rb4ueCty/M86YOkrljCLob1rmkwUi0uzSu4ntdgZ0vSk4gtxkAoux6lz7+tSLpeX5Lgw6IWoFpvHuktTk290dYxH13L3TSGfcGEsAEu2QKUOZnX+/x79XBYaSfkrFb0A="}]}</script>
+<script type="application/json" id="payload">{"version": 1, "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 600000}, "title": "Дело № 31/12", "first": {"kind": "puzzle", "title": "Записка на стойке", "text": "Отель «Полярная звезда», утро 1 января. Управляющий открыл сейф и не нашёл конверта. Что в конверте, он не говорит. Полицию звать отказался.\n\nНа стойке портье лежала записка. На вид бессмыслица. На обороте карандашом: «Ключ - второе слово на вывеске».\n\nПрочтите записку. Введите двумя словами, кто её оставил.", "hint": "Вывеска отеля повторяет его название. Введите ключевое слово в поле под шифром.", "widget": {"kind": "cipher", "ciphertext": "Йрх хи чыиус. Мщрфй щфелк чмщ, кър жщцрмщеу уоупуяа нз урыкбм. Гууашм б трыекр тм хкзиш. Хтчхро щцошрл.", "keyed": true}}, "stages": [{"salt": "pfV1bPFGh3kNJToo8pk6xw==", "nonce": "q4RxvC0xTmrCB7N5", "ct": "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"}, {"salt": "qLiHy5u86XkeQvcxKsGm6w==", "nonce": "rBThPifqDtclzSLU", "ct": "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"}, {"salt": "F9j3kel95ki3DqkXqYRFDQ==", "nonce": "NwTON8dCw9gR+BpE", "ct": "euTWCS4rmKuyvObh0qPjU5zvbFNhxTmwnPPR9hcpBW8W1pqZIp4hDTHGuYJsSFIeI0e1V0BkncgT48FK4x6EytvHtjK/n8VVtwGhM2WaFN7XyjexPz2BfE6Ji2RxqPZWO0x0BymFR9IKCXOudQ3ErUPfyjukUClo7MsF5HS6ijKgLbrzA4vmB7luu1KSzh7AMW2UuN170JTum4XyWbSP8M0N60+iLZJs3mvWHlqyKQRieL3qmonZ5+qh/j0ZBl16TYOGSqVwRRk+vRN0hcNF4Kqpe/KiSya8KuigJlfJk5cHMJoQdAZWQpF8FEPkjGPoKoeS+0FsUScH/JVtHzrzc1lmHg3OHwnEi7U7TX7FuXicW+RpXgkOtnsxU3EPD06TmUrFus1wl1dJsQ2U0y5fRExfV5Gmajzrlv1ngdCnVIR1Iv8GYaP287/4AV1vDZUj03RAhM8vCZfOppfxGyjtrmD7/oGLls2RzK6V/WFOW6W0hlakAP/swRIrNgyPsCd71NkDZPthoR0RNb3YvYMB5PRMBqXHE2H/UlalfhTbPZq765tDQqRC2ZoTe/9NZwIaGMA3Yn/ZvhBoSiHhfsbWno01r8V0m7O3NW3bECftQpPu7Tnw0aI/AarYJGg5+xHMrVsjbffpCSJBwwDqnjAliSJI5/4MsQjPTRxoT/L336sKZnP8X67XnZNxkiRsckzd4LeJXqmE0zbhgjiJT3lc1g+/c1R0hP1FDsSdmvHKWXIJTAahKFg29LDl0XEo50HiuyOxAAg7I9SLEZHLXxirWitws4RyMIhajfALQsRxZZpIvcojJcoC09TP5duMb8kxRb+Cstg0VcYZyhN9HhSwDcXghTnEusp7b8adDJOiW4Ke66zOWyJiU6Plmcq29dcdiHut2702XS1bM7tBXtpNTDMX8pmIER9a3jm3g4FG9WOzKwRAKIuVVbKqxu5D0tVyCoKItwV0nJ8WGZEYxkBfeweXO9JIlAbul0WUUSeme1jdhBcAQTHkCuUmIe1HpIon81QYDthV+xta5Iz9PSMCy+xiNWE10QsUWEIieAEhGMmUgQUBQO40Ls9bNchiz8LJ9IKqaYZZMOBao236VSHTgKCE8tK5ZLNGYkgcbyxe2/vTaqmKkzhaoO7q4q7N0/1RiSXVQmT6ha7MPktCMOTXOjJb/w1SVMgIV9okdGEYKi70/NfGpckZcuq3mcR+Cf+sk+v8gcwpA6J8TvtH5qJ7DPOoApe0O2tO1hQPynk1d9yL/caj+QY49SWTXgZEsVBnUltYfFLXCGI9uQtl3xWV+liM3qb470lu3L3HoHOaotYKWXaOjtWqq7Zp+Ss6oC6YurYMz6Dn6TlK7oSkcpF2gg5+lIPh9Ed5SqXQulqu4R0="}, {"salt": "ivBg9Vg0+mrkl4JFWVMflA==", "nonce": "u5Icf1/gNul8SCHt", "ct": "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"}, {"salt": "CC/LMebac8zBRurkNlYkxw==", "nonce": "6aFmz8jY2rNJ6Xw5", "ct": "vhNPsABFDSEhoicPZ6f+rbAbE8mevEPhkf41N2/7k55ZuzZV47edrPejJLcP1LYUhFXLmWdGQ/CLjx8qgS15i++uqr4iFqogapQdmLLofVOQ5ksAfdpUnZNt/7pJ6mXmxOlYldYuIhEULREeSAAsaiynOygH/GCez2Ct0vZ5LxVpBcVLHJtJ8dvOuC/0lLHr5cTnAkL4oNoiacG9Kwa6icdOCUDCCorxJnaKbnuCUd1Fo3BeoQCtUjFqU+QM7ILlqs8U/FZXAdjaZircamp355BzGyFL5dZV2EM/B9dSLGJZuIqha4B8UtILjFZSbNeSK32FXw1FgHOhgYggfLt0MYhxEnTbZnlXVCSgEF4HKcUbP+QaspHSlcfq3xe0W/z4UttSj6wa2rsNrI15zuu0ahNnCDGAjS6u8hGBIlKNtBV5leZT7AdYhlNDDF+mJSIXb2HwUJRVeoZ6ZNcAprFN84pM1w23uJ3EbSqlPXeZfawe5O7agESpPkbehHv8eey4jFEBufMwpTAuBLxM6775ICVHYmalNDjUI34Uk3q9pA75kIhYaD2873Dm2hSf8xQCghCpMRU3lj5lbFGTiXDVpinb8mhPvkfkDIZAkqg9d9F17x5IADHqrYtNOCRhyCdcBcEQSoAVty73aJR25GErUFD7cyfUKK4z8+ia4Rlvez8tYIIzNC/daVKKha7xHVLHCGPGSGS1qsQ1MNa35aIKuAQ0vehxYT6NpCWzfbuIC6h/dJZZV/fcUOOv370Bh7tOVSgnlr7hoYdretq75aEcLQ9PE2uBRNEbAvAmfx8SkeGGfSXUL7BegVwlNxTDnZJKTlGFqpkZa9fvCyowOdYvVebnt37A51jlYbIcNqFnw31wGr81K3zVgDYt8xEJeQmFIZsfWW793/G3qnD/P1SA4uQXFTubR73pCbYx7A5yLwovaMQwD3XZ+RJYsoGYLnAFU5pnztUnpfDvbxQwrn7LLBpeGt7waYQ/6NWUhIwvakRlxQ3Ra7Q2ExVd9k2Zqmw61q6FbNVeb2RKFFEoDUhRQryYLMR/CwhKUiiWGZxY1mkYc+Odvq1vt1n7Kh+a6bO/OW9QwNv0TElwjcOOahJUXXOKqFaKCt8eGNKTvlDKBGPD+JU96+3Ibmbudi98VIFglzjUli2/8UoK0TyboApiieQ4hGCw46A52pcEUXO69xXoTpKy+tIN4sF76lRoAwcfZOxhY+pRyWOexpztEMFVBEptSiw9vrC7m7xYNr7zO8bbv0jJkUK93sp7cdLrkehhCQbDIXmF97/b976WUyy9hx7cnvyDKDxgsIylIC1vaKVzABnjDD4A40jzJZtHVjNlXzoQ5ZCX0bxoOJWXn91Go5ihpoXxFluWEXTwFn+uo2s="}, {"salt": "C8NCM4zdrfV7beYOf3FqBg==", "nonce": "A2FyK6Q63Y7px/ZO", "ct": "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"}]}</script>
 <script>"use strict";
 
 // Everything above "DOM helpers" works without a document, so Node.js tests can
@@ -1194,6 +1434,33 @@ function countShifts(text) {
   return isRussian ? RUSSIAN_LETTERS.length : LATIN_LETTERS.length;
 }
 
+// Moves the letters of the key's alphabet by the key word: forward with the direction 1,
+// back with -1. The first letter of the key that belongs to an alphabet of the text
+// selects the alphabet. Without such a letter the text stays.
+function shiftByKey(text, key, direction) {
+  const word = Array.from(key.normalize("NFKC").toLowerCase().replace(/ё/g, "е"));
+  const known = [RUSSIAN_LETTERS, LATIN_LETTERS].filter((letters) =>
+    Array.from(text.toLowerCase()).some((char) => letters.includes(char)),
+  );
+  const first = word.find((char) => known.some((letters) => letters.includes(char)));
+  if (first === undefined) {
+    return text;
+  }
+  const alphabet = known.find((letters) => letters.includes(first));
+  const shifts = word.map((char) => alphabet.indexOf(char)).filter((index) => index >= 0);
+  const cases = [alphabet, alphabet.toUpperCase()];
+  let count = 0;
+  return Array.from(text, (char) => {
+    const letters = cases.find((candidate) => candidate.includes(char));
+    if (!letters) {
+      return char;
+    }
+    const shift = direction * shifts[count % shifts.length];
+    count += 1;
+    return letters[wrapIndex(letters.indexOf(char) + shift, letters.length)];
+  }).join("");
+}
+
 function lockAnswer(symbols, positions) {
   return positions.map((position) => symbols[position].name).join(" ");
 }
@@ -1213,7 +1480,94 @@ function moveItem(items, index, step) {
   return moved;
 }
 
-// Saved progress: the accepted answers in normalized form.
+// The trip after the last puzzle. The limits mirror casefile/loader.py.
+
+const MONTHS = [
+  "Январь",
+  "Февраль",
+  "Март",
+  "Апрель",
+  "Май",
+  "Июнь",
+  "Июль",
+  "Август",
+  "Сентябрь",
+  "Октябрь",
+  "Ноябрь",
+  "Декабрь",
+];
+const COUNTRY_LIMIT = 30;
+const STYLE_LIMIT = 40;
+const SEATS = ["1A", "1B"];
+
+// Returns the text that the page keeps for an own variant, or null if it is not usable.
+function cleanVariant(text, limit) {
+  if (typeof text !== "string") {
+    return null;
+  }
+  const cleaned = text.trim().replace(/\s+/g, " ");
+  return /[\p{L}\p{N}]/u.test(cleaned) && Array.from(cleaned).length <= limit ? cleaned : null;
+}
+
+function isTrip(trip) {
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+  const isList = (values) => Array.isArray(values) && values.length > 0 && values.every(isText);
+  return (
+    Number.isInteger(trip?.year) &&
+    isText(trip.origin) &&
+    [trip.countries, trip.styles, trip.passengers].every(isList) &&
+    trip.passengers.length <= SEATS.length &&
+    // The story screen is optional, but not one half of it.
+    [isText, (value) => value === undefined].some((isValid) =>
+      [trip.intro_title, trip.intro].every(isValid),
+    )
+  );
+}
+
+// Returns null if the stored value is not a choice that this page wrote.
+function parseChoice(value, trip) {
+  const { country, month, style } = value ?? {};
+  const isKnown = (text, options, limit) =>
+    options.includes(text) || (typeof text === "string" && cleanVariant(text, limit) === text);
+  const isValid =
+    isKnown(country, trip.countries, COUNTRY_LIMIT) &&
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= MONTHS.length &&
+    isKnown(style, trip.styles, STYLE_LIMIT);
+  return isValid ? { country, month, style } : null;
+}
+
+function formatMonth(month, year) {
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+function certificateFields(trip, choice) {
+  return [
+    ["Страна", choice.country],
+    ["Когда", formatMonth(choice.month, trip.year)],
+    ["Формат", choice.style],
+  ];
+}
+
+// The fields of one boarding pass: the large part and the stub.
+function passFields(trip, choice, index) {
+  return {
+    main: [
+      ["Пассажир", trip.passengers[index]],
+      ["Откуда", trip.origin],
+      ["Куда", choice.country],
+      ["Дата", `${formatMonth(choice.month, trip.year)}, дата открытая`],
+      ["Класс", choice.style],
+    ],
+    stub: [
+      ["Рейс", `НГ ${trip.year}`],
+      ["Место", SEATS[index]],
+    ],
+  };
+}
+
+// Saved progress: the accepted answers in normalized form and the choice of the trip.
 
 // All pages of an origin share one store, so the keys of this page start with its
 // path. A host serves the same page with and without the file name.
@@ -1229,13 +1583,15 @@ async function payloadDigest(payloadText) {
   return hex.join("");
 }
 
-// Returns no answers if the stored text is not something that this page wrote.
+// Returns no answers if the stored text is not something that this page wrote. The trip
+// stays unchecked: its options are inside the last stage.
 function parseProgress(text, limit) {
   let answers;
+  let trip;
   try {
-    answers = JSON.parse(text)?.answers;
+    ({ answers, trip } = JSON.parse(text) ?? {});
   } catch {
-    return [];
+    return { answers: [] };
   }
   const isValid =
     Array.isArray(answers) &&
@@ -1243,7 +1599,7 @@ function parseProgress(text, limit) {
     answers.every(
       (answer) => typeof answer === "string" && answer !== "" && normalizeAnswer(answer) === answer,
     );
-  return isValid ? answers : [];
+  return isValid ? { answers, trip } : { answers: [] };
 }
 
 // localStorage can be absent, blocked or full. The quest then continues from
@@ -1276,7 +1632,8 @@ function createProgressStore(prefix, digest) {
   return {
     removeOlderBuilds,
     load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
-    save: (answers) => attempt((storage) => storage.setItem(key, JSON.stringify({ answers }))),
+    save: (answers, trip) =>
+      attempt((storage) => storage.setItem(key, JSON.stringify({ answers, trip }))),
     clear: () => {
       attempt((storage) => storage.removeItem(key));
       removeOlderBuilds();
@@ -1341,7 +1698,35 @@ function createButton(attributes, text, onClick) {
 // the answer, it also returns readAnswer; that function returns null while the
 // answer is incomplete.
 
-function createCipherWidget({ ciphertext }) {
+// The widget is outside the answer form, so Enter in the field submits nothing.
+function createKeyedCipherWidget(ciphertext) {
+  const input = create("input", {
+    type: "text",
+    autocomplete: "off",
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "done",
+  });
+  const decoded = create("p", { class: "cipher-text decoded" }, ciphertext);
+  input.addEventListener("input", () => {
+    decoded.textContent = shiftByKey(ciphertext, input.value, -1);
+  });
+  return {
+    nodes: [
+      create("p", { class: "caption" }, "Шифр"),
+      create("p", { class: "cipher-text" }, ciphertext),
+      create("label", { class: "keyword" }, "Ключевое слово", input),
+      create("p", { class: "caption" }, "Расшифровка"),
+      decoded,
+    ],
+  };
+}
+
+function createCipherWidget({ ciphertext, keyed }) {
+  if (keyed) {
+    return createKeyedCipherWidget(ciphertext);
+  }
   const count = countShifts(ciphertext);
   const slider = create("input", {
     type: "range",
@@ -1551,6 +1936,143 @@ const WIDGETS = {
   envelope: createEnvelopeWidget,
 };
 
+// The questions about the trip. A draft holds the index of the pressed button; the index
+// after the last option is the own variant.
+
+function createDraft(trip, choice) {
+  const draftOf = (options, text) => {
+    const index = options.indexOf(text);
+    return index < 0 ? { index: options.length, own: text } : { index, own: "" };
+  };
+  return {
+    country: choice ? draftOf(trip.countries, choice.country) : { index: null, own: "" },
+    month: { index: choice ? choice.month - 1 : null },
+    style: choice ? draftOf(trip.styles, choice.style) : { index: null, own: "" },
+  };
+}
+
+function readVariant(options, limit, { index, own }) {
+  return index === options.length ? cleanVariant(own, limit) : (options[index] ?? null);
+}
+
+function createPicker(className, names, draft, onChange) {
+  const buttons = names.map((name, index) =>
+    createButton({}, name, () => {
+      draft.index = index;
+      show();
+      onChange();
+    }),
+  );
+  function show() {
+    buttons.forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(index === draft.index));
+    });
+  }
+  show();
+  return create(
+    "div",
+    { class: className, role: "group", "aria-labelledby": "stage-title" },
+    ...buttons,
+  );
+}
+
+function createVariantQuestion(options, limit, draft, { onChange, onEnter }) {
+  const input = create("input", {
+    type: "text",
+    maxlength: String(limit),
+    autocomplete: "off",
+    enterkeyhint: "next",
+  });
+  const field = create("label", { class: "own" }, `Свой вариант, до ${limit} символов`, input);
+  const isOwn = () => draft.index === options.length;
+  input.value = draft.own;
+  field.hidden = !isOwn();
+  input.addEventListener("input", () => {
+    draft.own = input.value;
+    onChange();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onEnter();
+    }
+  });
+  const picker = createPicker("options", [...options, "Свой вариант"], draft, () => {
+    field.hidden = !isOwn();
+    onChange();
+    if (isOwn()) {
+      input.focus();
+    }
+  });
+  return [picker, field];
+}
+
+function createMonthQuestion(year, draft, { onChange }) {
+  return [
+    create("p", { class: "year" }, String(year)),
+    createPicker("months", MONTHS, draft, onChange),
+  ];
+}
+
+// The questions in their order. `create` returns the nodes, and `read` returns null while
+// the question has no answer.
+const QUESTIONS = [
+  {
+    key: "country",
+    title: "Куда летим?",
+    text: "Выберите страну или впишите свою.",
+    create: (trip, draft, events) =>
+      createVariantQuestion(trip.countries, COUNTRY_LIMIT, draft, events),
+    read: (trip, draft) => readVariant(trip.countries, COUNTRY_LIMIT, draft),
+  },
+  {
+    key: "month",
+    title: "Когда?",
+    text: "Выберите месяц.",
+    create: (trip, draft, events) => createMonthQuestion(trip.year, draft, events),
+    read: (trip, { index }) => (index === null ? null : index + 1),
+  },
+  {
+    key: "style",
+    title: "Как отдыхаем?",
+    text: "Выберите формат или впишите свой.",
+    create: (trip, draft, events) => createVariantQuestion(trip.styles, STYLE_LIMIT, draft, events),
+    read: (trip, draft) => readVariant(trip.styles, STYLE_LIMIT, draft),
+  },
+];
+
+function createFields(fields) {
+  return fields.map(([name, value]) =>
+    create("div", {}, create("dt", {}, name), create("dd", {}, value)),
+  );
+}
+
+// The drawing comes from the template, like the envelope.
+function createPass({ main, stub }) {
+  const [drawing] = document.getElementById("pass-drawing").children;
+  return create(
+    "div",
+    { class: "pass" },
+    create("div", { class: "pass-head" }, create("p", {}, "Сиба Эйр"), drawing.cloneNode(true)),
+    create(
+      "div",
+      { class: "pass-body" },
+      create(
+        "div",
+        { class: "pass-main" },
+        create("dl", {}, ...createFields(main)),
+        create("p", { class: "note" }, "Сувенирный билет. Не является проездным документом."),
+      ),
+      create(
+        "div",
+        { class: "stub" },
+        create("dl", {}, ...createFields(stub)),
+        create("div", { class: "bars", "aria-hidden": "true" }),
+      ),
+    ),
+  );
+}
+
 // Page wiring.
 
 const SUCCESS_MILLISECONDS = 1200;
@@ -1570,6 +2092,7 @@ async function startQuest() {
   const finalLabel = document.getElementById("final-label");
   const stageTitle = document.getElementById("stage-title");
   const stageText = document.getElementById("stage-text");
+  const choiceList = document.getElementById("choice");
   const signature = document.getElementById("signature");
   const widgetBox = document.getElementById("widget");
   const form = document.getElementById("answer-form");
@@ -1580,8 +2103,10 @@ async function startQuest() {
   const result = document.getElementById("result");
   const hintButton = document.getElementById("hint-button");
   const hint = document.getElementById("hint");
+  const passes = document.getElementById("passes");
   const keep = document.getElementById("keep");
   const printButton = document.getElementById("print-button");
+  const changeButton = document.getElementById("change-button");
   const printHelp = document.getElementById("print-help");
   const restart = document.getElementById("restart");
   const restartButton = document.getElementById("restart-button");
@@ -1594,6 +2119,7 @@ async function startQuest() {
   let store = null;
   let solved = [];
   let readAnswer = null;
+  let askTrip = null;
   let tiltTimer;
 
   // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
@@ -1651,8 +2177,12 @@ async function startQuest() {
     restartButton.hidden = open;
   }
 
-  function showStage(content) {
+  // Without a valid choice of the trip the final message starts with the story screen, if
+  // the quest has one, and the questions.
+  function showStage(content, savedChoice) {
     const isFinal = content.kind === "final";
+    const trip = isFinal && isTrip(content.trip) ? content.trip : null;
+    const choice = trip && parseChoice(savedChoice, trip);
     const widget = content.widget
       ? WIDGETS[content.widget.kind](content.widget, playBell)
       : { nodes: [] };
@@ -1684,6 +2214,95 @@ async function startQuest() {
     toggleHint(false);
     restart.hidden = solved.length === 0;
     toggleRestart(false);
+
+    choiceList.replaceChildren(...(choice ? createFields(certificateFields(trip, choice)) : []));
+    choiceList.hidden = !choice;
+    const people = choice ? trip.passengers : [];
+    passes.replaceChildren(
+      ...people.map((_, index) => createPass(passFields(trip, choice, index))),
+    );
+    passes.hidden = !choice;
+    changeButton.hidden = !choice;
+    askTrip = trip && (() => showQuestion(content, trip, createDraft(trip, choice), 0));
+    if (trip && !choice) {
+      if (trip.intro === undefined) {
+        askTrip();
+      } else {
+        showIntro(content, trip, createDraft(trip, null));
+      }
+    }
+  }
+
+  // Shows a screen of the trip in the place of the final message.
+  function showTripScreen(stepText, title, text, ...nodes) {
+    card.className = "";
+    mascot.hidden = false;
+    finale.hidden = true;
+    step.textContent = stepText;
+    showLine(finalLabel);
+    stageTitle.textContent = title;
+    stageText.textContent = text;
+    showLine(signature);
+    choiceList.hidden = true;
+    passes.hidden = true;
+    keep.hidden = true;
+    widgetBox.replaceChildren(...nodes);
+  }
+
+  function showIntro(content, trip, draft) {
+    const next = createButton({ class: "next" }, "Дальше", () => {
+      showQuestion(content, trip, draft, 0);
+      stageTitle.focus();
+    });
+    showTripScreen("", trip.intro_title, trip.intro, create("div", { class: "steps" }, next));
+  }
+
+  // The last question brings the final message back.
+  function showQuestion(content, trip, draft, number) {
+    const question = QUESTIONS[number];
+    const isLast = number === QUESTIONS.length - 1;
+    const answer = draft[question.key];
+
+    function goTo(next) {
+      if (next < 0) {
+        showIntro(content, trip, draft);
+      } else {
+        showQuestion(content, trip, draft, next);
+      }
+      stageTitle.focus();
+    }
+
+    function goOn() {
+      if (question.read(trip, answer) === null) {
+        return;
+      }
+      if (!isLast) {
+        goTo(number + 1);
+        return;
+      }
+      const choice = Object.fromEntries(
+        QUESTIONS.map(({ key, read }) => [key, read(trip, draft[key])]),
+      );
+      store?.save(solved, choice);
+      showStage(content, choice);
+      stageTitle.focus();
+    }
+
+    const back = createButton({ class: "secondary" }, "Назад", () => goTo(number - 1));
+    const next = createButton({ class: "next" }, isLast ? "Оформить" : "Дальше", goOn);
+    function showNext() {
+      next.disabled = question.read(trip, answer) === null;
+    }
+
+    showNext();
+    const hasBack = number > 0 || trip.intro !== undefined;
+    showTripScreen(
+      `Вопрос ${number + 1} из ${QUESTIONS.length}`,
+      question.title,
+      question.text,
+      ...question.create(trip, answer, { onChange: showNext, onEnter: goOn }),
+      create("div", { class: "steps" }, ...(hasBack ? [back] : []), next),
+    );
   }
 
   // The browser makes the PDF. Some browsers inside messengers have no print function,
@@ -1760,13 +2379,13 @@ async function startQuest() {
     }
   }
 
-  // Returns the first unsolved puzzle, or the final message.
+  // Returns the first unsolved puzzle, or the final message, and the stored trip.
   async function restoreProgress() {
     try {
       const digest = await payloadDigest(payloadText);
       store = createProgressStore(progressPrefix(location.pathname), digest);
       store.removeOlderBuilds();
-      const saved = store.load(payload.stages.length);
+      const { answers: saved, trip } = store.load(payload.stages.length);
       if (saved.length > 0) {
         showMessage("Восстанавливаем прогресс…");
       }
@@ -1777,13 +2396,13 @@ async function startQuest() {
         const content = await decryptStage(payload, answers);
         if (content !== null) {
           solved = answers;
-          return content;
+          return [content, trip];
         }
       }
     } catch {
       // The browser cannot decrypt. The first check reports this to the player.
     }
-    return payload.first;
+    return [payload.first];
   }
 
   form.addEventListener("submit", (event) => {
@@ -1791,6 +2410,11 @@ async function startQuest() {
     return button.disabled ? undefined : checkAnswer();
   });
   printButton.addEventListener("click", printInvitation);
+  // The store keeps the present choice until the new one is complete.
+  changeButton.addEventListener("click", () => {
+    askTrip();
+    stageTitle.focus();
+  });
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
@@ -1813,7 +2437,7 @@ async function startQuest() {
   questTitle.textContent = payload.title;
   questTitle.className = Array.from(payload.title).length > LONG_TITLE ? "long" : "";
   setBusy(true);
-  showStage(await restoreProgress());
+  showStage(...(await restoreProgress()));
   // This also clears a busy state that a reload restored.
   setBusy(false);
 }
