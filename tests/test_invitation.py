@@ -25,7 +25,7 @@ LABEL, SIGNATURE = "Особая метка", "Подпись снегиря"
 MARKUP = '<img src=x onerror="x">'
 FULL = FinalMessage("Финал", "Секретный текст", LABEL, SIGNATURE, "heart")
 BARE = FinalMessage("Финал", "Секретный текст")
-HELP = "Если окно печати не открылось, откройте ссылку в браузере телефона."
+HELP = "Окно печати не открылось? Сделайте снимок экрана или откройте ссылку в Safari или Chrome."
 SOLVE = (("type", " Якорь, МАРМЕЛАД телескоп овраг!"), ("submit",))
 PRINT = ("click", "Сохранить PDF")
 RESTART = (("click", "Начать заново"), ("click", "Да, стереть"))
