@@ -3,9 +3,9 @@
 
 import copy
 import json
-import re
 from collections.abc import Callable
 from dataclasses import asdict
+from importlib.resources import files
 from itertools import pairwise
 from typing import Any
 
@@ -495,7 +495,8 @@ def test_public_first_puzzle_holds_no_secret(kind: str) -> None:
     puzzle = parse(puzzle_table(kind))
     quest = parse_quest(definition(puzzle_table(kind)))
     html = render_page(quest, iterations=FAST_ITERATIONS)
-    first = parse_page(html).payload["first"]
+    payload = parse_page(html).payload
+    first = payload["first"]
 
     # The exact keys: a new one needs a decision about its secrecy.
     assert first.keys() == {"kind", "title", "text", "widget"}
@@ -509,7 +510,16 @@ def test_public_first_puzzle_holds_no_secret(kind: str) -> None:
             "order": {"kind", "items"},
         }[kind]
     )
-    payload = json.dumps(parse_page(html).payload, ensure_ascii=False)
+    # A short string can appear by chance in random base64, so search without it.
+    for stage in payload["stages"]:
+        for name in ("salt", "nonce", "ct"):
+            html = html.replace(stage.pop(name), "")
+    public = json.dumps(payload, ensure_ascii=False)
+    # The fixed templates hold some of the words. The page must not add to them.
+    templates = "".join(
+        (files("casefile") / "templates" / name).read_text(encoding="utf-8")
+        for name in ("index.html", "style.css", "app.js")
+    )
     if kind == "order":
         # Another build shuffles again, so take the answer of this page.
         assert first["widget"]["items"] != ITEMS
@@ -517,8 +527,11 @@ def test_public_first_puzzle_holds_no_secret(kind: str) -> None:
     else:
         answer = puzzle.answer
     for text in (answer, normalize_answer(answer), "Ёлка у Zoo", "Zoo", "shift", "combination"):
-        assert text not in payload
-    assert not re.search(r"соль|до2", payload)
+        assert text not in public
+        assert html.count(text) == templates.count(text)
+    for note in ("соль", "до2"):
+        assert note not in public
+        assert html.count(note) == templates.count(note)
 
 
 def test_locked_puzzles_hold_nothing_in_clear() -> None:
