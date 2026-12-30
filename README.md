@@ -136,8 +136,9 @@ move to that browser, so the player enters the answers again there.
 
 ### Trip
 
-With a `[final.trip]` table the player chooses a trip before the invitation opens.
-The page asks three questions, one per screen:
+With a `[final.trip]` table the player chooses a trip before the invitation opens. An
+optional story screen comes first: a title, a text and the "Дальше" button. Then the page
+asks three questions, one per screen:
 
 1. "Куда летим?": one of `countries` or an own variant of at most 30 characters.
 2. "Когда?": one month of `year`.
@@ -148,7 +149,7 @@ under the text, and one souvenir boarding pass per passenger follows. Each pass 
 that it is not a travel document. The "Изменить выбор" button opens the questions
 again with the present choice.
 
-All keys of the table are required:
+These keys of the table are required:
 
 - `year`: an integer from 2026 to 2100.
 - `countries`: 2 to 6 different strings, at most 30 characters long.
@@ -156,6 +157,12 @@ All keys of the table are required:
   "Свой вариант", because the page adds this button.
 - `origin`: the departure city on the passes, at most 30 characters long.
 - `passengers`: 1 or 2 names, at most 30 characters long.
+
+The story screen needs both of these keys. Without them the page starts with the first
+question:
+
+- `intro_title`: the title, at most 40 characters long.
+- `intro`: the text, at most 600 characters long. A blank line starts a paragraph.
 
 The PDF then has two pages: the invitation and the passes. The choice takes room on
 the first page, so the text fits if it has at most 700 characters and takes at most 14
@@ -182,7 +189,8 @@ store belongs to one build and one page address. When the player opens the new
 build at the same address, the page deletes the answers of the older builds. The
 "Начать заново" button deletes the answers of the current build and of any older
 one. The page stores the choice of a trip in the same place and by the same rules. A
-reload before the last question is answered returns to the first question. If the player
+reload before the last question is answered returns to the story screen or, without one,
+to the first question. If the player
 changes a complete choice, the page keeps the old one until the new one is complete, and
 a reload shows the invitation with the old choice.
 If the browser blocks the storage, the progress lasts until the page closes.

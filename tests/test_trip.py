@@ -4,6 +4,7 @@
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -95,6 +96,8 @@ def assert_result(state: dict[str, Any], country: str, date: str, style: str) ->
 
 def test_browser_decrypts_the_trip_of_the_example(run_app: RunApp) -> None:
     quest = load_quest(EXAMPLE)
+    assert quest.final.trip
+    assert quest.final.trip.intro
     page = build(quest)
 
     (final,) = run_app(
@@ -110,6 +113,8 @@ def test_browser_decrypts_the_trip_of_the_example(run_app: RunApp) -> None:
         "styles": ["Горы и тропы", "Пляж и книга"],
         "origin": "Снежинск-на-Часах",
         "passengers": ["Снеговик", "Лиса"],
+        "intro_title": quest.final.trip.intro_title,
+        "intro": quest.final.trip.intro,
     }
     assert "trip" not in content_to_json(FinalMessage("t", "t"))
 
@@ -117,12 +122,12 @@ def test_browser_decrypts_the_trip_of_the_example(run_app: RunApp) -> None:
 def test_trip_is_only_in_the_ciphertext() -> None:
     public, plain = (
         without_ciphertext(render_page(quest_with(trip), iterations=FAST_ITERATIONS))
-        for trip in (TRIP, None)
+        for trip in (INTRO_TRIP, None)
     )
 
     assert public == plain
     normalized = normalize_answer(public)
-    values = (TRIP.origin, *TRIP.countries, *TRIP.styles, *TRIP.passengers)
+    values = (TRIP.origin, *TRIP.countries, *TRIP.styles, *TRIP.passengers, INTRO_TITLE, INTRO)
     for value in values:
         assert normalize_answer(value) not in normalized
 
@@ -293,6 +298,97 @@ def test_limits_of_the_field_are_the_limits_of_the_code(page: Page) -> None:
     assert "maxlength: String(limit)," in page.script
 
 
+# The story screen before the questions.
+
+
+INTRO_TITLE, INTRO = "Письмо от сыщика", "Дело закрыто.\n\nОсталась дорога."
+INTRO_TRIP = replace(TRIP, intro_title=INTRO_TITLE, intro=INTRO)
+
+
+@pytest.fixture(scope="module")
+def intro_page() -> Page:
+    return build(quest_with(INTRO_TRIP))
+
+
+def assert_intro(state: dict[str, Any]) -> None:
+    assert (state["title"], state["text"], state["step"]) == (INTRO_TITLE, INTRO, "")
+    assert (state["cardState"], state["finale"], state["mascot"]) == ("", False, "")
+    assert (state["finalLabel"], state["signature"], state["choice"]) == (None, None, None)
+    assert (state["passText"], state["printHelp"], state["widget"]) == (None, None, ["Дальше"])
+    assert (state["fieldVisible"], state["resultRow"]) == (False, False)
+    assert state["buttons"] == ["Дальше", "Начать заново"]
+
+
+def test_intro_comes_before_the_questions(run_app: RunApp, intro_page: Page) -> None:
+    result = drive(run_app, intro_page, *SOLVE, NEXT, *CHOOSE)
+
+    intro, first, *_, final = result["states"][2:]
+    assert_intro(intro)
+    assert (first["title"], first["step"]) == (QUESTIONS[0], "Вопрос 1 из 3")
+    assert [intro["focused"], first["focused"]] == ["stage-title"] * 2
+    assert "Назад" in first["buttons"]
+    assert_result(final, "Япония", "Июль 2031", "Пляж")
+    assert result["storage"] == saved(intro_page, trip=CHOICE)
+
+
+def test_back_from_the_first_question_returns_to_the_intro(
+    run_app: RunApp, intro_page: Page
+) -> None:
+    actions = (NEXT, ("click", "Перу"), BACK, NEXT)
+
+    states = drive(run_app, intro_page, *actions, storage=saved(intro_page))["states"]
+
+    assert_intro(states[-2])
+    assert states[-2]["focused"] == "stage-title"
+    assert (states[-1]["title"], states[-1]["pressed"]) == (QUESTIONS[0], ["Перу"])
+
+
+@pytest.mark.parametrize("actions", [(), (NEXT, *CHOOSE[:-1])])
+def test_reload_before_the_first_choice_starts_at_the_intro(
+    run_app: RunApp, intro_page: Page, actions: tuple[Action, ...]
+) -> None:
+    before = drive(run_app, intro_page, *SOLVE, *actions)
+
+    (reloaded,) = drive(run_app, intro_page, storage=before["storage"])["states"]
+
+    assert_intro(reloaded)
+
+
+def test_change_skips_the_intro(run_app: RunApp, intro_page: Page) -> None:
+    storage = saved(intro_page, trip=CHOICE)
+
+    result = drive(run_app, intro_page, CHANGE, BACK, storage=storage)
+
+    final, first, intro = result["states"]
+    assert_result(final, "Япония", "Июль 2031", "Пляж")
+    assert (first["title"], first["pressed"]) == (QUESTIONS[0], ["Япония"])
+    assert_intro(intro)
+    assert result["storage"] == storage
+
+
+def test_restart_on_the_intro(run_app: RunApp, intro_page: Page) -> None:
+    result = drive(run_app, intro_page, *RESTART, storage=saved(intro_page))
+
+    assert (result["states"][-1]["title"], result["states"][-1]["widget"]) == ("Дверь", [])
+    assert result["storage"] == {}
+
+
+def test_markup_in_the_intro_stays_text(run_app: RunApp) -> None:
+    page = build(quest_with(replace(TRIP, intro_title=MARKUP, intro=MARKUP)))
+
+    state = drive(run_app, page, *SOLVE)["states"][-1]
+
+    assert (state["title"], state["text"]) == (MARKUP, MARKUP)
+
+
+def test_json_holds_the_intro_only_when_present() -> None:
+    trips = [content_to_json(FinalMessage("т", "т", trip=t))["trip"] for t in (TRIP, INTRO_TRIP)]
+
+    plain, with_intro = json.loads(json.dumps(trips))
+    assert plain.keys() == {"year", "countries", "styles", "origin", "passengers"}
+    assert with_intro == plain | {"intro_title": INTRO_TITLE, "intro": INTRO}
+
+
 # The result and the saved choice.
 
 
@@ -394,6 +490,9 @@ def test_quest_without_a_trip_asks_nothing(run_app: RunApp, stored_trip: object)
         assert "Изменить выбор" not in state["buttons"]
 
 
+_BAD_INTROS: tuple[object, ...] = (None, 1, " ", ["т"], {})
+
+
 @pytest.mark.parametrize(
     "trip",
     [
@@ -406,6 +505,13 @@ def test_quest_without_a_trip_asks_nothing(run_app: RunApp, stored_trip: object)
         ),
         *(TRIP_JSON | {"origin": origin} for origin in (None, " ", 1)),
         TRIP_JSON | {"passengers": ["а", "б", "в"]},
+        TRIP_JSON | {"intro_title": "т"},
+        TRIP_JSON | {"intro": "т"},
+        *(
+            TRIP_JSON | {"intro_title": "т", "intro": "т"} | {key: value}
+            for key in ("intro_title", "intro")
+            for value in _BAD_INTROS
+        ),
     ],
     ids=repr,
 )  # fmt: skip

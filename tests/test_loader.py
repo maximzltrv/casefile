@@ -238,12 +238,43 @@ def test_every_trip_key_is_required(key: str) -> None:
         parse_quest(with_final(trip={k: v for k, v in TRIP.items() if k != key}))
 
 
+def test_intro_at_its_limits() -> None:
+    fields = {"intro_title": "я" * 40, "intro": "а\n\n" + "я" * 597}
+
+    trip = parse_quest(with_final(trip=TRIP | fields)).final.trip
+
+    assert trip
+    assert (trip.intro_title, trip.intro) == (fields["intro_title"], fields["intro"])
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"intro_title": SECRET}, "'intro_title' and 'intro' must be used together"),
+        ({"intro": SECRET}, "'intro_title' and 'intro' must be used together"),
+        *(
+            ({"intro_title": SECRET, "intro": SECRET} | {key: value}, f"'{key}' {rule}")
+            for key, limit in (("intro_title", 40), ("intro", 600))
+            for value, rule in (
+                *((bad, "must be a non-empty string") for bad in ("", " \n", 1, [SECRET])),
+                ("я" * (limit + 1), f"can hold at most {limit} characters"),
+            )
+        ),
+    ],
+)
+def test_invalid_intro(fields: dict[str, object], message: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(trip=TRIP | fields))
+
+    assert str(caught.value) == f"final, trip: {message}"
+
+
 def test_trip_must_be_a_table_of_known_keys() -> None:
     with pytest.raises(QuestError, match=r"^final, trip: a table is required$"):
         parse_quest(with_final(trip=[SECRET]))
     with pytest.raises(QuestError) as caught:
         parse_quest(with_final(trip=TRIP | {SECRET: 1}))
-    allowed = "year, countries, styles, origin, passengers"
+    allowed = "year, countries, styles, origin, passengers, intro_title, intro"
     assert str(caught.value) == f"final, trip: unknown key; allowed keys: {allowed}"
 
 

@@ -63,6 +63,8 @@ _MAX_STYLE = 40
 _MAX_PASS_LINE = 30
 # ``templates/app.js`` adds a button with this text to the options.
 _OWN_VARIANT = "Свой вариант"
+_MAX_INTRO_TITLE = 40
+_MAX_INTRO = 600
 _TRIP_YEARS = range(2026, 2101)
 
 # The answer of an envelope puzzle is the only one that keeps the final message
@@ -374,19 +376,27 @@ def _parse_final(data: object) -> FinalMessage:
 
 
 def _parse_trip(data: object, where: str) -> Trip:
-    table = _table(data, ("year", "countries", "styles", "origin", "passengers"), where)
+    table = _table(
+        data,
+        ("year", "countries", "styles", "origin", "passengers", "intro_title", "intro"),
+        where,
+    )
     year = table.get("year")
     # A float can be equal to an integer of the range.
     if not isinstance(year, int) or year not in _TRIP_YEARS:
         raise QuestError(
             f"{where}: 'year' must be an integer from {_TRIP_YEARS[0]} to {_TRIP_YEARS[-1]}"
         )
+    if ("intro_title" in table) != ("intro" in table):
+        raise QuestError(f"{where}: 'intro_title' and 'intro' must be used together")
     return Trip(
         year=year,
         countries=_options(table, "countries", where, _MAX_COUNTRY),
         styles=_options(table, "styles", where, _MAX_STYLE),
         origin=_limited_text(table, "origin", where, _MAX_PASS_LINE),
         passengers=_strings(table, "passengers", where, 1, 2, longest=_MAX_PASS_LINE),
+        intro_title=_short_text(table, "intro_title", where, _MAX_INTRO_TITLE),
+        intro=_short_text(table, "intro", where, _MAX_INTRO),
     )
 
 

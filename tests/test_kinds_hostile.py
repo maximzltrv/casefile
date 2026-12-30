@@ -115,8 +115,9 @@ def test_example_survives_a_wrong_answer_and_a_reload_at_every_step(run_app: Run
     key = storage_key(page)
     wrong = {"melody": [("click", "Колокольчик 8")] * 5, "lock": [], "order": []}
     stored: dict[str, str] = {}
-    # The questions about the trip come before the final message.
-    titles = [puzzle.title for puzzle in quest.puzzles[1:]] + ["Куда летим?"]
+    # The story screen of the trip comes before the final message.
+    assert quest.final.trip
+    titles = [puzzle.title for puzzle in quest.puzzles[1:]] + [quest.final.trip.intro_title]
 
     for puzzle, following in zip(quest.puzzles, titles, strict=True):
         kind = puzzle.widget.kind if puzzle.widget else "text"

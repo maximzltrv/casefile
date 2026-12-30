@@ -96,7 +96,9 @@ class Trip:
     """The options of a trip that the player chooses before the invitation opens.
 
     The page adds the months of ``year`` and a field for an own variant. It shows one
-    souvenir boarding pass from ``origin`` for each of the ``passengers``.
+    souvenir boarding pass from ``origin`` for each of the ``passengers``. The story
+    screen with ``intro_title`` and ``intro`` comes before the first question; both are
+    present or both are absent.
     """
 
     year: int
@@ -104,6 +106,8 @@ class Trip:
     styles: tuple[str, ...]
     origin: str
     passengers: tuple[str, ...]
+    intro_title: str | None = None
+    intro: str | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

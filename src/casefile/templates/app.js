@@ -181,7 +181,11 @@ function isTrip(trip) {
     Number.isInteger(trip?.year) &&
     isText(trip.origin) &&
     [trip.countries, trip.styles, trip.passengers].every(isList) &&
-    trip.passengers.length <= SEATS.length
+    trip.passengers.length <= SEATS.length &&
+    // The story screen is optional, but not one half of it.
+    [isText, (value) => value === undefined].some((isValid) =>
+      [trip.intro_title, trip.intro].every(isValid),
+    )
   );
 }
 
@@ -838,7 +842,8 @@ async function startQuest() {
     restartButton.hidden = open;
   }
 
-  // Without a valid choice of the trip the final message starts with the questions.
+  // Without a valid choice of the trip the final message starts with the story screen, if
+  // the quest has one, and the questions.
   function showStage(content, savedChoice) {
     const isFinal = content.kind === "final";
     const trip = isFinal && isTrip(content.trip) ? content.trip : null;
@@ -885,18 +890,50 @@ async function startQuest() {
     changeButton.hidden = !choice;
     askTrip = trip && (() => showQuestion(content, trip, createDraft(trip, choice), 0));
     if (trip && !choice) {
-      askTrip();
+      if (trip.intro === undefined) {
+        askTrip();
+      } else {
+        showIntro(content, trip, createDraft(trip, null));
+      }
     }
   }
 
-  // Shows a question in the place of the final message. The last one brings it back.
+  // Shows a screen of the trip in the place of the final message.
+  function showTripScreen(stepText, title, text, ...nodes) {
+    card.className = "";
+    mascot.hidden = false;
+    finale.hidden = true;
+    step.textContent = stepText;
+    showLine(finalLabel);
+    stageTitle.textContent = title;
+    stageText.textContent = text;
+    showLine(signature);
+    choiceList.hidden = true;
+    passes.hidden = true;
+    keep.hidden = true;
+    widgetBox.replaceChildren(...nodes);
+  }
+
+  function showIntro(content, trip, draft) {
+    const next = createButton({ class: "next" }, "Дальше", () => {
+      showQuestion(content, trip, draft, 0);
+      stageTitle.focus();
+    });
+    showTripScreen("", trip.intro_title, trip.intro, create("div", { class: "steps" }, next));
+  }
+
+  // The last question brings the final message back.
   function showQuestion(content, trip, draft, number) {
     const question = QUESTIONS[number];
     const isLast = number === QUESTIONS.length - 1;
     const answer = draft[question.key];
 
     function goTo(next) {
-      showQuestion(content, trip, draft, next);
+      if (next < 0) {
+        showIntro(content, trip, draft);
+      } else {
+        showQuestion(content, trip, draft, next);
+      }
       stageTitle.focus();
     }
 
@@ -923,20 +960,13 @@ async function startQuest() {
     }
 
     showNext();
-    card.className = "";
-    mascot.hidden = false;
-    finale.hidden = true;
-    step.textContent = `Вопрос ${number + 1} из ${QUESTIONS.length}`;
-    showLine(finalLabel);
-    stageTitle.textContent = question.title;
-    stageText.textContent = question.text;
-    showLine(signature);
-    choiceList.hidden = true;
-    passes.hidden = true;
-    keep.hidden = true;
-    widgetBox.replaceChildren(
+    const hasBack = number > 0 || trip.intro !== undefined;
+    showTripScreen(
+      `Вопрос ${number + 1} из ${QUESTIONS.length}`,
+      question.title,
+      question.text,
       ...question.create(trip, answer, { onChange: showNext, onEnter: goOn }),
-      create("div", { class: "steps" }, ...(number > 0 ? [back] : []), next),
+      create("div", { class: "steps" }, ...(hasBack ? [back] : []), next),
     );
   }
 
