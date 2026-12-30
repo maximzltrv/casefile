@@ -32,6 +32,7 @@ from casefile.model import (
     OrderWidget,
     Puzzle,
     Quest,
+    Trip,
     Widget,
 )
 
@@ -52,6 +53,12 @@ _MAX_WRITTEN_GLYPH = 3
 _MAX_BELL_LABEL = 4
 _MAX_FINAL_LABEL = 40
 _MAX_SIGNATURE = 60
+
+# ``templates/app.js`` holds the first two limits for the own variants of the player.
+_MAX_COUNTRY = 30
+_MAX_STYLE = 40
+_MAX_PASS_LINE = 30
+_TRIP_YEARS = range(2026, 2101)
 
 # The answer of an envelope puzzle is the only one that keeps the final message
 # private, so it must be a phrase.
@@ -315,7 +322,7 @@ def _check_envelope_answer(answer: str, where: str) -> None:
 
 def _parse_final(data: object) -> FinalMessage:
     where = "final"
-    table = _table(data, ("title", "text", "label", "signature", "stamp"), where)
+    table = _table(data, ("title", "text", "label", "signature", "stamp", "trip"), where)
     title = _text(table, "title", where)
     text = _text(table, "text", where)
     label = _short_text(table, "label", where, _MAX_FINAL_LABEL)
@@ -323,7 +330,27 @@ def _parse_final(data: object) -> FinalMessage:
     stamp = table.get("stamp", STAMPS[0])
     if not isinstance(stamp, str) or stamp not in STAMPS:
         raise QuestError(f"{where}: 'stamp' must be one of: {', '.join(STAMPS)}")
-    return FinalMessage(title=title, text=text, label=label, signature=signature, stamp=stamp)
+    trip = _parse_trip(table["trip"], f"{where}, trip") if "trip" in table else None
+    return FinalMessage(
+        title=title, text=text, label=label, signature=signature, stamp=stamp, trip=trip
+    )
+
+
+def _parse_trip(data: object, where: str) -> Trip:
+    table = _table(data, ("year", "countries", "styles", "origin", "passengers"), where)
+    year = table.get("year")
+    # A float can be equal to an integer of the range.
+    if not isinstance(year, int) or year not in _TRIP_YEARS:
+        raise QuestError(
+            f"{where}: 'year' must be an integer from {_TRIP_YEARS[0]} to {_TRIP_YEARS[-1]}"
+        )
+    return Trip(
+        year=year,
+        countries=_strings(table, "countries", where, 2, 6, longest=_MAX_COUNTRY, different=True),
+        styles=_strings(table, "styles", where, 2, 6, longest=_MAX_STYLE, different=True),
+        origin=_limited_text(table, "origin", where, _MAX_PASS_LINE),
+        passengers=_strings(table, "passengers", where, 1, 2, longest=_MAX_PASS_LINE),
+    )
 
 
 def _table(data: object, allowed: tuple[str, ...], where: str) -> Mapping[str, object]:
@@ -347,8 +374,10 @@ def _text(table: Mapping[str, object], key: str, where: str) -> str:
 
 def _short_text(table: Mapping[str, object], key: str, where: str, longest: int) -> str | None:
     """Return an optional string of at most ``longest`` characters."""
-    if key not in table:
-        return None
+    return _limited_text(table, key, where, longest) if key in table else None
+
+
+def _limited_text(table: Mapping[str, object], key: str, where: str, longest: int) -> str:
     value = _text(table, key, where)
     if len(value) > longest:
         raise QuestError(f"{where}: '{key}' can hold at most {longest} characters")

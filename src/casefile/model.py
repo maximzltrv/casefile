@@ -91,11 +91,27 @@ class Puzzle:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class Trip:
+    """The options of a trip that the player chooses before the invitation opens.
+
+    The page adds the months of ``year`` and a field for an own variant. It shows one
+    souvenir boarding pass from ``origin`` for each of the ``passengers``.
+    """
+
+    year: int
+    countries: tuple[str, ...]
+    styles: tuple[str, ...]
+    origin: str
+    passengers: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class FinalMessage:
     """The invitation that the player reaches after the last puzzle.
 
     ``label`` is a short line above the title and ``signature`` a line under the
-    text. ``stamp`` names one of the drawings in ``STAMPS``.
+    text. ``stamp`` names one of the drawings in ``STAMPS``. With a ``trip`` the player
+    first chooses the country, the month and the style.
     """
 
     title: str
@@ -103,6 +119,7 @@ class FinalMessage:
     label: str | None = None
     signature: str | None = None
     stamp: str = "star"
+    trip: Trip | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

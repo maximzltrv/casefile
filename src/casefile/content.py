@@ -26,4 +26,6 @@ def content_to_json(content: Puzzle | FinalMessage) -> dict[str, object]:
     if content.signature is not None:
         data["signature"] = content.signature
     data["stamp"] = content.stamp
+    if content.trip is not None:
+        data["trip"] = asdict(content.trip)
     return data
