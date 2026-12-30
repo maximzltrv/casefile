@@ -93,7 +93,8 @@ The player gets the answer outside the page, for example on paper in an envelope
 The page shows an envelope above the answer field.
 
 - `answer`: at least four words. Each word has at least three characters, and no
-  word appears twice.
+  word appears twice. All words use one script, Latin or Cyrillic, because some
+  letters look the same on paper. A word of digits can stand beside either.
 - A quest can have one `envelope` puzzle, and it must be the last puzzle.
 
 ### Final message
@@ -108,8 +109,10 @@ The page shows the `[final]` table as an invitation card:
 
 The "Сохранить PDF" button under the card opens the print window of the browser.
 There the player selects a printer or saves a PDF file. Only the card prints, on
-one A4 page. A text of up to 700 characters fits; a longer one can continue on a
-second page.
+one A4 page. A text fits if it has at most 700 characters and takes at most 18
+printed lines. Blank lines count, so a poem reaches the line limit first. A title
+of two lines leaves room for fewer lines of text. A longer text continues on a
+second page. Before you publish the quest, play it to the end and check the PDF.
 
 The browsers inside messengers and other apps often have no print window, and the
 button then does nothing. A line under the button tells the player to open the
