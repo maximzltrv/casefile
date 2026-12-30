@@ -625,5 +625,4 @@ def test_text_of_the_documented_length_leaves_room_for_the_choice(page: Page) ->
     (text_size,) = numbers(r"font-size: ([\d.]+)rem;", text)
     (text_line,) = numbers(r"line-height: ([\d.]+);", text)
 
-    # The documented numbers keep a reserve of two lines: Chrome fits 20 and 15.
-    assert block <= (plain + 2 - with_trip) * text_size * text_line
+    assert block <= (plain - with_trip) * text_size * text_line

@@ -158,6 +158,10 @@ These keys of the table are required:
 - `origin`: the departure city on the passes, at most 30 characters long.
 - `passengers`: 1 or 2 names, at most 30 characters long.
 
+Use first names or nicknames for `passengers`, and nothing more exact than a city for
+`origin`. Do not write full names, document numbers or booking data. Anyone who finds the
+answers can read these values, see [What the page protects](#what-the-page-protects).
+
 The story screen needs both of these keys. Without them the page starts with the first
 question:
 
@@ -165,11 +169,12 @@ question:
 - `intro`: the text, at most 600 characters long. A blank line starts a paragraph.
 
 The PDF then has two pages: the invitation and the passes. The choice takes room on
-the first page, so the text fits if it has at most 700 characters and takes at most 14
+the first page, so the text fits if it has at most 700 characters and takes at most 13
 printed lines.
 
 The choice stays in the browser of the player, together with the answers. The page
-sends it nowhere, so ask the player for the PDF or for a screenshot.
+sends it nowhere, so ask the player for the PDF or for a screenshot. Other pages on the
+same origin can read it, see the warning in [Saved progress](#saved-progress).
 
 ### Answers
 
@@ -190,16 +195,15 @@ build at the same address, the page deletes the answers of the older builds. The
 "Начать заново" button deletes the answers of the current build and of any older
 one. The page stores the choice of a trip in the same place and by the same rules. A
 reload before the last question is answered returns to the story screen or, without one,
-to the first question. If the player
-changes a complete choice, the page keeps the old one until the new one is complete, and
-a reload shows the invitation with the old choice.
+to the first question. If the player changes a complete choice, the page keeps the old
+one until the new one is complete, and a reload shows the invitation with the old choice.
 If the browser blocks the storage, the progress lasts until the page closes.
 
 Every page on the same origin (scheme, host and port) can read the stored
-answers, including the last one. With all answers, that page can also open the
-final message. On GitHub Pages all project sites of one account share one origin,
-unless a site has its own domain. If the final message must stay private, do one
-of these:
+answers, including the last one, and the stored choice of the trip. With all answers,
+that page can also open the final message. On GitHub Pages all project sites of one
+account share one origin, unless a site has its own domain. If the final message must
+stay private, do one of these:
 
 - Publish the quest on its own domain or from its own account.
 - Make sure that no site on the same origin runs a script that you do not trust.
