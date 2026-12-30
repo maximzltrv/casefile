@@ -8,9 +8,9 @@ import pytest
 
 from casefile.loader import load_quest
 from casefile.site import render_page
-from support import EXAMPLE, FAST_ITERATIONS, Element, Page, parse_page
+from support import EXAMPLE, FAST_ITERATIONS, Element, Page, parse_page, storage_key
 from test_look import EMPTY, FILLED, RESTART, RIGHT, WAIT, WRONG, ancestors, drive
-from test_widgets import SUBMIT, build, quest_of
+from test_widgets import SUBMIT, build, quest_of, stored
 
 RunApp = Callable[..., Any]
 
@@ -222,3 +222,25 @@ def test_step_comes_into_view_with_the_title(example: Page) -> None:
 
     assert margin
     assert float(margin[1]) >= 2
+
+
+# The result row, final gate.
+
+
+def test_no_rule_shows_a_hidden_element(example: Page) -> None:
+    # The fake page knows only the attribute. In a browser a rule with `display`
+    # shows the element again, as the row of the result, which is a flex box.
+    style = example.find("style").text
+
+    assert "display: none !important;" in rule(example, "[hidden]")
+    assert len(re.findall(r"display:[^;}]*!important", style)) == 1
+
+
+def test_progress_text_is_visible_during_the_restore(run_app: RunApp, page: Page) -> None:
+    storage = {storage_key(page): stored(*["полная луна"] * 3)}
+
+    result = drive(run_app, page, storage=storage)
+
+    # Also before the final message, which hides the row of this text.
+    (waiting,) = result["decrypting"]
+    assert (waiting["message"], waiting["resultRow"]) == ("Восстанавливаем прогресс…", True)
