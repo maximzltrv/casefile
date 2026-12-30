@@ -25,6 +25,10 @@ The command writes one file, `site/index.html`. The default output directory
 is `docs`. Open the file in a browser or upload it to a static host. The host
 must use HTTPS, because browsers disable the Web Crypto API on plain HTTP.
 
+The page looks like a desktop program of the 2000s, with drawings of a shiba inu.
+The visitor counter under the window is a decoration: it always shows 000001, and
+the page counts nobody.
+
 ### Puzzle kinds
 
 A `[[puzzle]]` table has a `title`, a `text` and these optional fields:
