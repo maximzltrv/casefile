@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NXmz9DRGN7H0h2eLxZQ2YTpiNgE0Yjv+at2JBgAz1eA='; style-src 'sha256-E/Ejty5N1XIbYSH65aVl7bUUCcTf3I+uZfmnkD2smZs='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OaR6RohBUTt4JNegbl/IBazrQnypJxXBZK9FES3fN7I='; style-src 'sha256-0Wo0xQZNEy2sDXsmTz2VAr6k8XBV/wk/dSKf6+thg7E='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1733">
 <meta name="robots" content="noindex, nofollow">
@@ -17,6 +17,7 @@
   color-scheme: only light;
   --night: #0b1733;
   --gold: #f4c95d;
+  --old-gold: #82590a;
   --paper: #fbf4e4;
   --ink: #2a2118;
   --muted: #6b5a45;
@@ -161,6 +162,13 @@ h1 {
   /* Unlike `anywhere`, this keeps the longest word in the minimum width. */
   overflow-wrap: break-word;
   text-align: center;
+}
+
+/* A long name beside the mascot is a narrow column. On a phone this width does not fit
+   there, so the mascot moves to its own line. */
+h1.long {
+  flex-basis: 20rem;
+  font-size: 1.375rem;
 }
 
 /* The mascot looks over the top edge of the card: its head is behind the card
@@ -324,18 +332,7 @@ h1 {
   }
 }
 
-/* The title and, on the final message, the large drawing. With large text the
-   drawing moves to its own line. */
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.75rem;
-}
-
 h2 {
-  flex: 1 1 8rem;
-  min-width: 0;
   margin: 0 0 0.5rem;
   font-size: 1.375rem;
   /* The progress above the title comes into view with the title. */
@@ -344,17 +341,6 @@ h2 {
 
 h2:focus {
   outline: none;
-}
-
-#finale {
-  flex: none;
-  width: 7.5rem;
-  margin: 0 auto 0.5rem;
-}
-
-#finale svg {
-  display: block;
-  width: 100%;
 }
 
 #stage-text {
@@ -510,6 +496,115 @@ button:disabled {
 
 #restart :focus-visible {
   outline-color: var(--gold);
+}
+
+/* The final message is an invitation card with two gold frames. The text and the
+   signature are one block in the middle, as wide as its longest line. */
+
+#card.invitation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.75rem 1.375rem;
+  border: 4px solid var(--gold);
+  outline: 1px solid var(--old-gold);
+  outline-offset: -0.75rem;
+}
+
+#final-label {
+  margin: 0 0 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.invitation h2 {
+  margin-bottom: 0.75rem;
+  color: var(--old-gold);
+  font-size: 1.75rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The paws divide the title from the text. The DOM order stays: step, title, text. */
+.invitation > * {
+  order: 1;
+}
+
+.invitation > #final-label,
+.invitation > h2 {
+  order: 0;
+}
+
+.invitation .progress {
+  margin-bottom: 1rem;
+}
+
+/* The letters of this face are smaller than those of the system face at the same size. */
+.invitation #stage-text {
+  font: 1.25rem/1.5 Georgia, "Times New Roman", serif;
+}
+
+#signature {
+  margin: 0 0 1rem;
+  font: italic 1.125rem/1.4 Georgia, "Times New Roman", serif;
+  text-align: right;
+}
+
+/* With large text the stamp moves to its own line. */
+#finale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.guest {
+  display: block;
+  width: 7.5rem;
+}
+
+#stamps {
+  width: 5rem;
+  margin-bottom: 0.75rem;
+  transform: rotate(6deg);
+}
+
+#stamps svg {
+  display: block;
+  width: 100%;
+}
+
+#keep {
+  margin-top: 1.25rem;
+  text-align: center;
+}
+
+#print-button {
+  min-width: min(100%, 11.5rem);
+  padding: 0.625rem 0.75rem;
+  border-color: var(--gold);
+  background: var(--gold);
+  font-weight: 600;
+}
+
+#print-help {
+  margin: 0.625rem 0 0;
+  font-size: 0.9375rem;
+}
+
+#print-help.failed {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+#keep :focus-visible {
+  outline-color: #fff;
 }
 
 .caption,
@@ -710,6 +805,108 @@ th {
   flex: 1 1 5rem;
 }
 
+/* Envelope */
+
+.envelope {
+  display: block;
+  width: 8.25rem;
+  margin: 0 auto;
+}
+
+/* Paper: only the card, on one A4 page. The page has no margin, because a browser prints
+   the address of the page there. The lengths follow the font size of this block and not
+   the text size of the phone. */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html {
+    font-size: 12pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body,
+  html {
+    background: #fff;
+  }
+
+  .snow,
+  .garland,
+  .masthead,
+  .progress,
+  #keep,
+  #restart {
+    display: none;
+  }
+
+  /* A long text continues on a second page. `clone` gives each page the space at the top
+     and a whole frame; the drawings follow the last lines. */
+  main {
+    max-width: none;
+    padding: 26mm 16mm 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  #card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  /* The card is in the middle of an A4 page. Its height follows the width that the
+     browser gives, so it also fits a Letter page or a page with added margins. */
+  #card.invitation {
+    box-sizing: border-box;
+    justify-content: center;
+    aspect-ratio: 1 / 1.37;
+    padding: 2rem 3rem;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .invitation #stage-text {
+    font-size: 1.125rem;
+    line-height: 1.45;
+    orphans: 3;
+    widows: 3;
+  }
+
+  #signature,
+  #finale {
+    break-before: avoid;
+    break-inside: avoid;
+  }
+
+  #final-label {
+    font-size: 1.125rem;
+  }
+
+  .invitation h2 {
+    margin-bottom: 1.5rem;
+    font-size: 2.25rem;
+  }
+
+  #signature {
+    margin: 0.5rem 0 2rem;
+  }
+
+  #finale {
+    gap: 2.5rem;
+  }
+
+  .guest {
+    width: 10rem;
+  }
+
+  #stamps {
+    width: 6.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .snow {
     display: none;
@@ -775,6 +972,26 @@ th {
 </g>
 <path fill="none" stroke="#6b3013" stroke-width="2" stroke-linecap="round" d="M45 111V116M53 111V116M77 111V116M85 111V116"/>
 </symbol>
+<symbol id="stamp-paper" viewBox="0 0 84 94"><path fill="#fff" stroke="#6b3013" stroke-width="2" stroke-linejoin="round" d="M2 2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2h2a3 3 0 0 0 6 0h2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2v2a3 3 0 0 0 0 6v2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2h-2a3 3 0 0 0-6 0h-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2v-2a3 3 0 0 0 0-6v-2Z"/></symbol>
+<symbol id="picture-star" viewBox="0 0 84 94">
+<path fill="#24427a" stroke="#6b3013" stroke-width="2" stroke-linejoin="round" d="M13 13H71V81H13Z"/>
+<path fill="#f4c95d" stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round" d="M42.0 26.0L48.2 39.5L62.9 41.2L52.0 51.2L54.9 65.8L42.0 58.5L29.1 65.8L32.0 51.2L21.1 41.2L35.8 39.5Z"/>
+<path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" d="M22 21V27M19 24H25M62 67V73M59 70H65M61 20V22M23 72V74"/>
+</symbol>
+<symbol id="picture-heart" viewBox="0 0 84 94">
+<path fill="#fbd9d3" stroke="#6b3013" stroke-width="2" stroke-linejoin="round" d="M13 13H71V81H13Z"/>
+<path fill="#c9202c" stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round" d="M42 68C22 54 18 44 20 37C23 27 37 26 42 37C47 26 61 27 64 37C66 44 62 54 42 68Z"/>
+<path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M26 42Q26 37 31 36"/>
+</symbol>
+<symbol id="picture-plane" viewBox="0 0 84 94">
+<path fill="#bfe0ff" stroke="#6b3013" stroke-width="2" stroke-linejoin="round" d="M13 13H71V81H13Z"/>
+<path fill="none" stroke="#6b3013" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 5" d="M20 74Q22 62 33 60"/>
+<g stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#fff" d="M18 44L66 24L53 65L39 53Z"/>
+<path fill="#f4c95d" d="M39 53L66 24L33 49.5L34 64Z"/>
+<path fill="#fff3dc" d="M34 64L39 53L44 57Z"/>
+</g>
+</symbol>
 </svg>
 <div class="snow" aria-hidden="true"></div>
 <svg class="garland" viewBox="0 0 400 24" aria-hidden="true" focusable="false">
@@ -809,19 +1026,37 @@ th {
 <p id="step"></p>
 <div id="paws" aria-hidden="true"><svg class="paw" aria-hidden="true" focusable="false"><use href="#paw"/></svg></div>
 </div>
-<div class="heading">
+<p id="final-label" hidden></p>
 <h2 id="stage-title" tabindex="-1" aria-describedby="step"></h2>
+<div class="letter">
+<p id="stage-text"></p>
+<p id="signature" hidden></p>
+</div>
 <div id="finale" aria-hidden="true" hidden>
-<svg viewBox="0 0 150 216" aria-hidden="true" focusable="false">
+<svg class="guest" viewBox="0 0 150 216" aria-hidden="true" focusable="false">
 <use href="#shiba-body" y="96" width="150" height="120"/>
 <use href="#shiba-head" x="4" y="18" width="120" height="112"/>
 <use href="#face-happy" x="4" y="18" width="120" height="112"/>
 <use href="#santa-hat" x="37" y="12" width="56" height="47"/>
 </svg>
+<div id="stamps">
+<div id="stamp-star" hidden><svg viewBox="0 0 84 94" aria-hidden="true" focusable="false"><use href="#stamp-paper"/><use href="#picture-star"/></svg></div>
+<div id="stamp-heart" hidden><svg viewBox="0 0 84 94" aria-hidden="true" focusable="false"><use href="#stamp-paper"/><use href="#picture-heart"/></svg></div>
+<div id="stamp-plane" hidden><svg viewBox="0 0 84 94" aria-hidden="true" focusable="false"><use href="#stamp-paper"/><use href="#picture-plane"/></svg></div>
 </div>
 </div>
-<p id="stage-text"></p>
 <div id="widget"></div>
+<div id="envelope" aria-hidden="true" hidden>
+<svg class="envelope" viewBox="0 0 132 92" aria-hidden="true" focusable="false">
+<g stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#f3dcae" d="M8 10H124Q128 10 128 14V84Q128 88 124 88H8Q4 88 4 84V14Q4 10 8 10Z"/>
+<path fill="none" d="M6 86L50 48M126 86L82 48"/>
+<path fill="#fff3dc" d="M5 12L60 57Q66 61 72 57L127 12Q126 10 124 10H8Q6 10 5 12Z"/>
+<circle cx="66" cy="56" r="15" fill="#c9202c" stroke="#7c1018"/>
+</g>
+<use href="#paw" x="57" y="46.5" width="18" height="18" fill="#ffd9a0"/>
+</svg>
+</div>
 <form id="answer-form" autocomplete="off" hidden>
 <div id="answer-field">
 <label for="answer">Ответ</label>
@@ -844,6 +1079,10 @@ th {
 <p id="hint" hidden></p>
 <noscript><p>Для квеста нужен JavaScript.</p></noscript>
 </article>
+<section id="keep" aria-label="Печать" hidden>
+<button id="print-button" type="button">Сохранить PDF</button>
+<p id="print-help" role="status">Если окно печати не открылось, откройте ссылку в браузере телефона.</p>
+</section>
 <section id="restart" aria-label="Прогресс" hidden>
 <button id="restart-button" type="button">Начать заново</button>
 <div id="restart-confirm" role="group" aria-labelledby="restart-question" hidden>
@@ -853,7 +1092,7 @@ th {
 </div>
 </section>
 </main>
-<script type="application/json" id="payload">{"version": 1, "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 600000}, "title": "Дело о новогоднем ключе", "first": {"kind": "puzzle", "title": "Надпись на стекле", "text": "Мороз нарисовал на окне узор, а кто-то дописал под ним строку.\nКаждая буква в ней сдвинута по алфавиту на одно и то же число шагов.\n\nПодберите сдвиг и введите два последних слова надписи.", "hint": "Сдвиг больше трёх, но меньше десяти.", "widget": {"kind": "cipher", "ciphertext": "Папщл йпчтёфкъ ъ шщжчвь южшхи"}}, "stages": [{"salt": "XGN4IRnvFMO7jAJ7Eybnww==", "nonce": "MMAdZFVehkg2Ge2z", "ct": "acWB5pj7xbN+8wHyvtX6lxLZLYmdnd9iuftpCitIqbHnosektBaYrTVh2FvDxrmyN2OaA6C2U7KxrIOV4MgEzmi1U6ppDEi+26n+lKZJLWgYwZzD8JPoXRyNFRwQ7mG2wRMg81B+hv00Byqc3NyJobYOYxh10kZATy31JPSALnwKXF+WHAIHRpvU7rRx2ArbNIbEhqiPwcrVrkKogpsV5CafiBYLCpjmLNKLrZ1nFS1tKbRa8+wtkcEIEgu+I/RACTqiSe2K0gp7vlvTpdYgjQmvqdWHdoGBmK6D5oj8MOPP0/hbf59qW2MF79EBVqTyHbqn/eNzXrpkllSOt7zmGKMnv87ngu0ykdnGNoIYo5nwu1X/c8R6pPh9L3HO+Myp6iyjZBjwDeur40hrSBgNL01hakJBnw3tywFeT5+I2o8HbscBxp74fJER375z3v9i5pO2SMStRnRza6LeT+I5CMAARRNuWMrhv1kP/e++nSsmnO0PsHKDQskSN07jL3BAlNuvZqn2FSB5tLPTDN8QIDbUE/Oxrg3I+KxX0aVUtMR5Q6I8WZ5y0P7oe2N1mBe2g7lX7i2KLoZUvKH7VQP4YQWtKpu/E/a1woHnS5iKF6dUgKO6ooKpUPY+WNnesPa6nIrxguOfK4r+Cqop4VcQF9xQt/ZUULsDX5IoZO2T8drQjfQYolVuVJ6tNd0lidDAjSRpCZfM30Jg+R1rNDJCM/KpiInrYYMG3iWp7DauUzBroJpu0G5zQueHNdmmI4PHEbahWnM2T31iDhvc1ZkSkm2f+JfiRZo7aIAm84v4jNy2Huj5w1d/jGZWkzQwV2V9csI+K9b0Jgv+WpHyDjKrf+crja0cnmfiIEdHosNcOtKeDl5gEq0CJeldUIFXiEALLHifamr0VpJ+l93WRCtyxcLf280w3p/kMah5eqL5nWD6Nu3wPyGcxSxa67+r61bMD01yXQsJBlaptBLx6JBRrbSNlFesgNXIlbiVsgZal/WuFEFK8c/qbdJdSTqWePNDRs+xXv0fUT0lmG1CardaepfdBjQr8FHQc83mFsWDI/wL0tHZx2GglhSrExpmpx/CPKhPzaEc0OdIMkk45xyifPGQWA3TPctmsW1xL6TDJu8ZhdxHACUL68bJuG7qWmj8Z8hDaavnO18hqdHXOIaeu5Hpv71cbkcSX7Dhbq5M/C9EB1JeFpffbb5B6Epa94oY7i+idbjwQ/lEBa+0SNyTOAIfVfurjxJzFlvzPkcuXFsC4wM6xmhwFsMTSsKfgM9ElfJuqA4pjiNA1KrVxcz3cGuagoQjKvg0PhfyaplYXoQLWIGKEbq3XER0VyzRw/n8HpIp7EKANqFXswo86OpgLLytiwDOPKEuOPfCejqNslg="}, {"salt": "azYXjFHpwOlcmaPPLmTBxg==", "nonce": "Bt/Y/e9MhfoiVlMk", "ct": "lcE5I6lB437jtWnFELZdIR2YcItfkUxZJZbuR4Yhuy3BoKkOwnhHUdy/WUSSk8l+vVtGG1r25xlQ6qVwsrsGYul2FUbtmLAReCS+FnkRstTpzCo3MqSUFLhpcCAtp0ttuHPSilIpUZMnBUNo4R1BXu0zVx9+vdxK1JeGZ4EKRe4NIbg2UPBmz3uUTa8dMog1Me9ewh7T0dX4xKZHOWoJI8QB2MiDiO9uikZk1x/8MMO/tXYrIRjNqu33KfyHoKJBpN2gALDib9KbwyY7Us/mnWMzRRYsf/zgxLC2G2vy4WJp9KrPwEVcLwlX/LKO8MqTDTcQn+MzQ0rkz91FjSJ58mqxufCRy9/bRWCzXBbqOd1Ppyd0cNg4Enb+7c1065unoTmfVO7wyKo5sh1wLmQP2vU0q03O7Pw6T4woXXGdq7GClDmBSb9nusWTlcbk1accNKH5hFBvNF3G9rOaNyAgS5pj8NxXQD2Iyc3zTjOR8YnycM2EUtJmEG7RfcmlRr+PCAIdkHASlIBmFpTXORuehC1ZFZg9ldWgIpbUzITDcz7yepeLPqCPP34Hqo3b+PLmRg8mAkMBdQdjsTtjSch+CcYMwvA2BH+7i8eHxXvSfIqDMiVHPjsMuiFHGM8QKlx6fmrH+Ev2JYLxKrucvv6Sj/F9Jl8c6C8nQixHQWGNij9SUCK2IUgFZV1HvbMufvz49BFnk/9rQruEJ8WWMwy6NnZDozl9e3P99ESmHDAI4lDBGY2XNX3HaawHKoKgepkSCTx8pB5K6MLTqJ0SitkVcWPMo9K925Izou3XJvPNTHv2hInxnOvzZYGaBg3euD4/aoeluFwrx805wFKnyFk3tot2LFM10jfU1lI1o4PMy/Fj7/N6VWmiJcyi85PLqM+uiPpum/7ZN5fYdIi2Ly6l/zYFVJ+frnwUCZxDZMizwHiiVfCYhevQo7DlSp/hABzEN51BnMeip9zzFGiT/Or3lxSom84EiZKctRrZBqgWBaHv/D8FrC3qgz2686z+ZL8ldnveo/5J+jSE8yXTF8vqhx1k2IoGSQtD88edt4kXOQi4V3bol/D/niFzZLYnA4ZN6gbYRzU44ZHFBspfCO1auLKVBwdkUQkRsNzJIyW/nZcRnVHo8QLb1L9vt4BppyNCFCSE9sueQjTbJHSTn8D/MrXNO2zHaZXuo8X/B2D9FOJpo0Xg4wJqBP/xTlQplZuNt/oV0QH4FzJyTZRoVvFrG/U+DyWpNy/Z+G70mGn2d+woBpEGVHXmpZP+rPC1jqzF4xkqkuMYz2v8JJnfUgmAtEe4uTiLEEjWi1YFeIz8mzdsU84ExUpEa46cOqHWD/NJoYKOF977zxIQwwp8JcyFWcBqVbJr1QJWIqvSLv7rhHE="}, {"salt": "1xoH4FS2ZXZYUcBfgGOcJQ==", "nonce": "QITwDvVOTmOBSM+X", "ct": "ZJ7rZGa3XJN0SururhhgTDXPzieFMiN8I9daaCcFgr8PXlQbcE2qLV4yak69HU7oMPZJHRSTHTglFy3coUxdSIddUSI56wM0Gn8wypy81WiLpYk0GZzNJLCbvXQgXldB4lLPBlLsO8s3G8ewLPZ8q8SpnIJEzWWtQFFeecm114ItvIMXAeEsJpTf0NtZzI+Cbq7yp/ZCNNjBbBHc1oAtg4clZteTnYiUF5UYOSEPaQ8aW+qVhYC/nyevp9ub2ofN7IvlhulNoX4gaU2luLpO9/Ac2/A1luE17r3EiXpAv7yz6Ft7LvVHKl11X0pRsuLFTWw2DTJh9QTyCLV/vOuztel3T3TXC3fqFxsoFD1s7t7CtEPX/kbl1a7eEbNBsjNUfRPPp4s+FuhUOur1jEvD8z6wKdlucJWplQInQDaReIISpGQc+xhntB2NR9xaVtClTBPv0Omh3WbcQzDKg0uM/m39rSVaQ1MXpcDhrEezWDzm2Mxm0PNPl3fA6JxVH4HeCfjlwSWs/Vo2VnrzRjyfu/bgIihykh64WC+qInoy1kiKWRFgH7msEshmNqqje+nm8t3WGjfIWBL1GFUPt8bhgUb8pTyeFir31xxTa464gMLTFcFJI3s9xPhXAfVR3iI4aonSpddCTMYZnEIcyj4XKR/rMeykP7nr9pgIZk75khD9I5RjrrS4NEs2bzoE5q4TS4XSch2HnF2VgOI2JKY7SV0Fu88/WhelASIVbI8IiVn2AU2jExEcvOwIt3Zc4Ue4O0ex7Zcs/lKN3ADLsCdOwx56unBOSjLmMhxnBQwgcLcHBbnSOmomSBwZzpUAxsB5o+FVVUOyZ3l3Q6oZ67RjHz070SGghE4iWtblpQ4MF+e3rKkpdOc7d6aS4GHDuZlHRdbiXr7hUYmo0X1v3ingOqPahIRsTp6YBkd5ZVv7GiV2TuZ2rAfgLutA1YrLrEp/jUYOfy/bqlr4tlmGevYMUYN127ICqiiysnko54AoFYV1uY8ARkfY4hX1Jc94yVSrWwNCAfMfwLTJbbHrAWQ/TkdYraswTv8pNnRGg8yGDykqgFbySua6VV20ywrZyzlMemuVcRN8uNphNGs4uG+CfjFnM6YqTCmDJ/qtWpW7KUGSnvpkKcrbTwKBobboRDzZMmF+4DRRkyXAxK3Ths0S9dtuBGe+yCIRPiD7Stayk8H5fuUVkDq2W18O16b/iJQSN1AScV97tbnFoUYGN8UGVfgH0KWaBqhoVXhuN0EiwUSaQnWnMDJgBZashJNVleltjiBe4F7D1GrfovaBL4SSqkso5S9K3zq9OXLrRqeBkpf2ndDEeeJr5baTBLg5ACaxq123Dgx28HjZEw2CHtXZ6opeLFvjayVvIQmdOa5VzLU="}, {"salt": "MBT2SxztHBqHlMDozOVBcg==", "nonce": "rHRbhoshv9fChY1w", "ct": "5+nDar+N+JDK30mccAML3NDDj9AeTr++q+6ifBPi40ERGv9nQgeRwc8OOCJ4z6zRwREWL4kOA90zAw4u6Lue+25O6Hz2DJu3IKpYV7sE8WbpJRrMSx8TpTASln8zzukGo7OV95l1S2UhnqZonvszaA7JUXjZf6rQ2w45CvtBX9NBq+x5ZWwXZqdBXD3KAhj2fH+pAHe03wobRKLku4vzIZCZYzLxmJ6qQ+lfCEvpn89TX7ozLaHIcyZHxGt1B9rFUOxyDXe2nlnAWxACaxvyc89EcM8ToZE2O/82EPHjs0iD/0qS2Th9Ts4Q3oI4PS+Cc6Co+2mMAJFO8KGWpxA7ysguy3mPk5MdsVN9/BT1stQSheqo4zxPwYLUKFk/VFl04RQ4BLi9zXZ6NZV2ttgiOWvywK7OdBPO040T0y+plJQReufLv/0MmuUxxAB0/PHpNd4UM4+3sZxusbyQYENkSPkOpVu+6AHfiSYEe50dTvTayyzCWwBcAEg9WLu6+RCeO3ZU+gM9W/W/76u7SO2N/20J6hwQxU7I8IKjv6LVv3aBtFTZJOZx2AkUy6Vu+vU859sYC/MHQJP2q92khwr9o+4sX6B0IrmFu5FVgyVjm6unj71Tp5beJD2sbqfw3uQ6dQMcxKBhQ+nSl6HFe+47OIiGTxgJb2G2Ll5DITo9QzW3qyqvduxAINc77sYsJaoXZQwtTbjy6Gedz6SKfpeIGJ6SDP49UPIihMpz6F6dnu+SAYXQKx0EvmkyxEucn50gN+CQblRvigafscxhLRl6BI2PWPcMuGjMpcug+zBNSX41422mNnGAGB6Svuy3Cbch4fbewuUmRMrGBZutHKfSauSBW1RqHwigyhylxbRDxPEvo8OoR0D5HRjDAqhrFE6+mHC/bznuhOaoq4PNBTSHbjkWVj52ME3qAdJZx7y4HCeB53Jyf8IHp21xAbgzQdCFvB0eBw/HTDw5rza276AXyrckewWV0Z5smMzDC8MZyu/K8DQcqy+/PR+ZaGHM8dGG6Ch+7Iul2rQzbDq3EEMEpl/jqml7rV1n4LI0jxA3QwP4BZRYB8IgNza6boaMjUfgQrQgVMZ3SxqQxgR2AriooSlqEDimFcXxKX+J+nehrmcBgsdfJ/dasqQSApnmIS6bZnkYj0+9vplXbxbs7+MJI5r7EJl/g1vVlM72J+BbUfMylVP/GdaJ9sKPkbcwCy6cLhSnFlsURbx/Edqwkf9SYk2dzJe5BjyEefrGAVVgNhcQdOpQATx1Oi0Ez3KOfiH83yb6M5t9JYAigiRmCF+kcTHmjPgAWyyTu/aGPhmOHCK6a+babJ+tgsn9kx+QxKw98/BMayPqgmwKpMN2Zl1ts2xUOqe1NJ0ifnEmP9zNmuA="}, {"salt": "vzJUOZZATM6HDYG/Ws4PeA==", "nonce": "4oRHa5TECZgHWje0", "ct": "I8nwDAVZmZfNp0NCypHY/BBE7OJa1xD18R7cYhi1sYzYJHBGQZBX3W0jOAJOeAg0K/Oe2p9t9TQZQ6OVb8DN/QrCAYa0ypfppNvke30tVBSaKRjnbfrocyBdyNbXz+LYvOCciwRSiR+5aSfLZyaxWi8uZlKnKvrdOQUwGR9GYfDfPYQSMIdK3UMDFl46TrXJdzbuVKRdGojjjBHB7f6+XoDNK8OUcFLkr8VPVuWrUEB9a7BpyjWQu8fZVn4VRfr2Nwg7cV5zJlll+r1HWz2vIdwSXpKps5Jv8gJQnJxNE1aHeN9h/s1q8OzjSitcZhFcrDpCZ3It+mD8h86mwmCeypgn5BmCZkjyvvWt4uyWzfhCpT/tgZw4OSULdAWn8c1ypkJ97Ukv5TJ4J1QLJR4IskK8Cv1CXmuLae3XlVPZnZX4oqY7wi0koOiLX62+Wwpfc8LXyYosaLhB9CyE7H5YQeq2Ghp1LzAO+fI0EcIOd1WgYpPnYqiroBEaqFt8uvVkdBEdJTMDrMcThvxbPfwx5Pr3i8PX7pM25PJLlsXyIOH0rKsP5me8pJVnu0HcBCYccT92uiWI8FVEbMTL5ony77JBd0ofhis5v5vS/aBkqBInP9tped/si57DI3CtEXdyFpZTkUP4dcxZ4MGvlVgyTqBfB6XwDvI7KhQHfv+j2WcHId08GiMOxZ2t6+PPJecrYZ6Sxx9/GPbKaiXQ8cgJ9ujMY8WHD70a5Y739zS+axgCA3TrYJpJa9Zv21rW43afdYayvLMtAKzugsznLHzjA8e6+tBV2mncURKpuBcwJR3h3B96B8Qo9pibX7fgDaJRlVfK01EJAx8LX4nDHriR1VPGrayw90K+dvX+m/Fab9Ms/gDV5xAIj5GsF9zJQmbLS+dXtmKZYS//YhpwS+yF7nQXUSE3/8c/y3ubzgdgkg2MRFCT3swj+aqoWaNX3ks9Lq9CN/P/yTkBew3dfiDi3O2G5XMwgcWB6VzOVe2QzLKeHJ8WVLTmEygA0kHj7GiLB2UMJ+0/jg1IveSgPH8QIYy7ddDqWzFAQi5LKEQATp8XC0Yxg0fhyX7d7SARzh3cXPOyPsqLF3ZOpe9X4dp88ix9kINkU0vI8sVcfMNRwnDAGxXLuNr9wAua72R1vs91JEyfiXrD4PJ573ij2dDTjmjl0dp+sKNsLOKR+lLjUPSgIDMFctB/aLeZYASlBbAbmZsmUgtm1yGDPe0x8BaqRXJ5ExkJZq5ZXWY57pmLjQgojUnwvFegvXdBfuxtd1tjT//JBp3Caibc/PQEnSXvxe5YRsfWViluqAJEwD6AgUXmoDjsI2riDv5JrkjO96UuoKTy+xo39g4is8eV9Y1EFOoVbdsZPEDcO2uMNXW+Vqs="}, {"salt": "Oqojn4vjekA6qemtKd09qA==", "nonce": "R/9VzzUJvkkj3uAL", "ct": "zQt/l85VccgBstCPWYNtivfDb0HYVh/7SpCBiYWQ/7lZVgBPUOSdmdhwxPD1W+AEqUOvvpXiicqn3urKGTS5S24cD44DTuJbig/WC+b7zAVSwHPJftVzNTAYpxMSC5BbWH+m6SptlNVc2yKeL/aG/DxDEJGBK0yagRxkyo0Pr+ELMwvjBc27Dz1YvbzOrl7cY26RJoUyU8pnlyV1B91zD72xWW20WHkQaShraXSr1/plUPBtr1f6v6aI6GCaavaMyswxoQMl7DLalf5q4ZICAD+WpIFt7BkBcspJJYDCsPVsJHHyxnhKnxRca2WV2tYcpKuUKumsYwfB9DpaAEBbzgLkbbz2uAQZZCk1dODpfPglPZ63RPkJDrXwahZTtIIUlRXNpn7YYLuKayN/xDhnTazy7muBLtxaQHqRcAIGMVEcPu0IxRbFtu+AIEAjoA3XnmOqq51iLjirgTi7Kp8dc6eg4tPH6TCUqfcKjAeLts6nz7qwx9qPhgs/3aFSTI/hIutUuezAp/H+RRSjGh/RAgknLQ7IBsAegbPaGMEz54zWw+CFf3bHihTsai+j/a3euN4Qz2IGvHS8FlHH81rItGcPfuzmndM4kDNIANOBy/OQ8yz7acrSOZ3JjoHoc93vA9vYYbzmu64WkqQcoCwWnkA/KqAZPGUIXBOK0hpAEsiEnYmnkukd0NAg9hFHf2UMC15A8ZZjnMjMgXp6SWYGb/OYlgOuj1zBLLaKiWD4TO5DBFZa1VMG8JafCKNN2L0ZsXOzRf1y9e9gRrVCZ7vVtGI7Dc+iqVJQC2mkrShTOQF5tjDmlSo7pTA3brH9Xwbh9vryqk+LXn6WT8v48pO10D88hpwuDpia27JLtoi8ktCa7pZ4Zrs5ZqZsXP8EJCFKLrNrNNaZJ7+R0kEXinaz5JjPX0Oux0z01AcwfMZHjhZkhTaeWuwf9vIhg610MOrxCyN2knkgbB/2TuWLJY1VWmK0ki00+Rq73TQeE686tgEn4mgosSBeLEeYt3j5eDv1Z3Kmz99jz2kdPtRS7E0xGyTQMozz/3Yap9KjxRnb9MSUyGT89/8cGRzD91I1ShsiYFUOjdiFsGKJf6L4GdF0wh3DF+Nga/DOHsyEKiIHn/AU7JhhgviFF37Ep/2CeU571NyouVr3xhIgYdccYMrr8XcRfLwNHcoZDJyvpmQlfeMR67SiDlTWAMY72mU1Wph2rai72eIZFtjJkDQwjTzGY5mlSvMfAFk+L3mdf4zRlenF/OlpiNkAIQwEdzGoh/Hpf9G+9rHt3WD/p0V4bwsMp0w/DMZe7sF1eeeemLnI39oUqtOhch/csXpZgjIxJTcWHjWUp7hGQqEDrpWaUHJJSrQribufso6wsuR1xcnTjek="}]}</script>
+<script type="application/json" id="payload">{"version": 1, "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 600000}, "title": "Дело о новогоднем ключе", "first": {"kind": "puzzle", "title": "Надпись на стекле", "text": "Мороз нарисовал на окне узор, а кто-то дописал под ним строку.\nКаждая буква в ней сдвинута по алфавиту на одно и то же число шагов.\n\nПодберите сдвиг и введите два последних слова надписи.", "hint": "Сдвиг больше трёх, но меньше десяти.", "widget": {"kind": "cipher", "ciphertext": "Папщл йпчтёфкъ ъ шщжчвь южшхи"}}, "stages": [{"salt": "Py5d+3KBfmWiV0BnVRGZ1w==", "nonce": "XzuDUM2EFVxoaK3Q", "ct": "Ifk+fvUqoy5zd+azth4jhxVifg5pVx4n98OPOvn4J5DJQBKgV/zsxIButRalhBxbzyOsI7n/BmDKNpoCPjslNAazAIkgMYFvUnNwAr1SBPH1NeriFJzgMiLXXr/OyIVaGPFKNflsPyhNpMQH+MO5fd1akn8V0XYuVSBxRhLrqYZxZKqyRKrk8U6CbfgrAQup6CmTPt7U11nhmBFV5SM3Jc+lcoKKQE4fi7dIlwXngsMR5xsuOrEGHXthTQkUSOcN2dZYX/Z945cU+amYQpxvjH/F2qI02geaoGhUVVY7xNZ4yiBNA38IxMMtqr2xErF+G2zslgyjP1jKWKF8Mc+rJVI2yy5zfgjUp0smS03T5UJDRb4t9Lbgew8M4umMq/AStyb2/2rcFgCY1qe/3UFOqhpuSBEflAwORkXLpzN0F/0MOyqodjsF/vM9LxwmWXLAbMVfEsn909SLUIUEAPVP1MxOAoobseYWg1HEJqBICEqDWKihUaSQH3VGJ3bvEi67cfiUABp0sSv6bbAoKHPlxW+CzDlSBGYWP4zx81tG1tqkXSSyhh/ZZwDhH+tTRGG2MIlk3YGUcACSDZSDpNw1htm+NHL+4bAvMgv3gKkajnbankXr6xFZumHsXO3couDDqjWhepp0blSqQpyk1Jx1yM9S+IGKrDu9Q/nXanWlivir2oJlyOK9JWvyrPISF5fL41GrS9u+a31hhFoHFZ0+pm7r0ltObTsmLv8ZW4KsZnkdvVSXoha5S6P04Ne+B5H17s9WpDlZMNbBxgBU+VWQ7uwAGjtSEBaMgHPRH5FrEfCpdmStavw/22exaQMYxCFurRyYh/+oHoVqjG79sWU7kkNDJzHAajLCeuj6RUhwZdq1RNBgpvCl6goc6hf48ZQm+2dG5xe6vVXwPN3MfohHL3k5/YMDsWNVIuKwWU2IGFnDyjDt+NIUazpNTKGQVfQdEG/Q11khvvw2uzdQv3dc9ti4zMBkL+PC86TfXzqtZPUXetDR4HJy0Ay1P5giz7uMozn2zy7UFoFPrpXgAnr9CqstoJvDh7wyzdIXrhNZ6JwHCRNM/Eg+aektsdsf2Gm+2IhrhNr4M706+wKBi/t6ajs7lvUaxZQp1mpgtKfV6EF0q0KNV7BeV2MCk/b/7abYIvs9ENy7KxJi147x+QGDFpV1I8zOVVRarQJJJ+yWq8JYL6t2ygdnxH49k//yHsUsDqvm4068+hr4r7TWFZtSIjJJyMuqrf4VQDsS3mNYrWlYnLil8hLJJTgi/ydTHaKIg82+jtGE3bP+L9X6ixkTmZtwE05uFZx3h6RVccfDXTJ0t0xoACbs9rR9qXaiBPXpwmF7eXKJGyOLCTFfSkyV7lqXs1Lry/srprNAmFoZ2Ds="}, {"salt": "RaTxMQvPqAGbZO5IHI8eVQ==", "nonce": "rrhQJ23MsxKnisUN", "ct": "9QeSHu8ykNAg88CCn9hARRjwrYLQ/Nu5DwcgwkwGnoAQYutwABBT0diJxitT9PqWd/N2xwxfyrFvXWZShrnrauFAawxecvznI5wimn1pv1fQcIDReO0G1UZYofvLkTYEzZ+uos188OT8iPAX7T6+LoQfeym7TUb1WRxxZwSp02fEfTzfjxWG1vORlFwkwAxNJYLJTcdFgsGVH0Acq7R6vmVvuKqORb27EtwHJ/JIJw5q7BwcKESI/GuntmKZoHzMEUkXrCrU0YRyoRKIo7BEVutpkXGc+l/lWcMS4pks5jKRgsPwcVBKm/TYO26R0Nq3qheZDFyfouUEQhGarnr7968sqTrip8FR6cLDbZPwCNP941Z8JYlv7/MQItsbX/oevRJ7NRY/9XN/ZdJDjRQ9C3Yu6yDICaOz20nOnrYlSxsujJr+g1wzOeh7d9XKPOv32UyxDKdK3Ibn2RP/f/dxQKVjGRt9jXGp/ese3UBGYMWUjOOtXr6BgoHsyTr/ODzqENM/q4huKe9M72dLtC2DF2BAZmMd/UeJ+ReaK6CxgW3Ch4H4fYoTd1oh5jqhLA/TS/nTRKI22C7aVbNMrlCkyga0PS/KBwD50mDYUpjY9ajNis4R1YXjjoNpVTrxW/WsW2DVdlre8AAws2R3SCepgWAUQzHurDTa/qQ9lqyBSU/yswopdA+NwFwT4MhsAUxwZ8ao6Tjk2ElJqB1eViz3JUeDqLbxWqhM8yCg+0Uty+l8FcENFpeYjlvlJdOMEYCmcgR7HRhk3vPApGnvnBKlRhcRXGyaSia3TAYcuw0hFQu+hS0HN4c1tv1S3xPu7Bqu+lFGQlc4nucOLae/7laKUtPcEfrA0m3D6EKO5A70TD+MIkqR36NwJ42KRcGguOS+j6XroOT38g9SVSKkyiE7+MR/Bpqob3dEbijFqguYtaCL3AB8rf5dKDZYLoixDKgA1n/Id8NA78FCw8mVHz8QDIJaj8JT9pSOBQhLEaMshZ3Xx2yhcXkKmp1XxWrkB/dRFxz7tkC1LTJCPCtERv/MiYQ8/8CAl0hA0Rs6Mi4HkCDJtMg6C4TDJQSgj9KV/e9f4hoVUAYwD4kc4qsUPLdwbBjrTRDBn1ElBABLLjKHB6hcYUXSl1W1uBh1AcJR4F1IjPnzuZwGyNrse1dMFwMfB2dckxUkEK4A9a8Uk+JzRCnCYz1X+88DP41IpOYoRb7a2POL8t/KQtiK9y6ks0CHO7f0InNnSwbQkMB0hfVoGcJV8vLT+u8OWGcwzL2v2Pq4Ca6gvhdK+n5TLOhHz8wAeLVZ9/SxDBvRmjX2nbWJqu2m9VpOWJiumSyrsfNB+sJ2pLjFmJYNK6pLzj9k4l1B5FyO6iS0dAxbF0qIPbb5oUk="}, {"salt": "AQ7LpW8iQpBoT3/yED9/0g==", "nonce": "LaSZQV/3QZkNKay9", "ct": "oBipVHeHl69tNHPpVz4XZXqTkyuoFrzZSecVImVtOldHEF6SLGaylrS1shoR7f2J8LYf8c5hTHsw+heHDo01dxWNlDLWtavE8MD3rsPAAUMJqbHRpP9pwa1XrAJ9zKxWU5TnGb+ItOwQFWmffsnQYblGWWR0s3lGTKdmauBVhBiS9Lq98DSIUIa6S9wclOrYjET5fl7jNhGONg5UM/Z+e+3SVIM/tps8pG4xE3AqQW/A2S+8HdAMnoxWgIzAwu7vtGeyhWVCi4cdiC+TjbB6GggaOzXhjcxsZhW3GxmSHhiShS0+GO8Iq6Hhx0NAqtAToS3Ke3voUwA8yEpFgr4RnvHAwF3ZUE0IM25YU/jJ7JEXpf7mcvOe+Fe+ga55psY60xoW/AW+5MrfzlSl3J+TsAU6Y7FkPi8o8E+f18F+SmFU/D1k3v2ZJdKMkPgdGssw4eCsJV7/xvlvvQbVsRzs7AMWMOB9/Cz+I5BmeVSPuokiWkHd3wObSpqLFb5fgiGFibuvLSpm7eHCwZepE+3ovQSrycgd1imqEp7lPXJBGlf7LxQ0TbTDE4I1/wx+PQFnYsH4D32pYiXZyqjH+UM9/9Y4+0yWBq+lcr7abUZU8oVAUcgLF3oXta3Ps5u1b/mGOhkUinj4AseF2FdLgizF8NPwEbT34anWG9z6mJKoFL2Bw3KLjkVfzX3Caue1hN+FYTwLxoeRnGJ+2h0D+Nss53wdV+BY930662tPcW+dYwJ76du6YqNIrcqYkbVNy4AP0YT3cBIAmIuFcdh6V1wGNzA78FJ9QDiS6X6tMBE24J3N5UVUlsqTAgKzF4TlXHXebZQqe6/Iwda8E985eULnSCKFF4qKjyLSXPW3HHN0gCF3Cx04pOH2bhD0s6DYLIxJelxppCYTkjpqUoAmBIish4vbLGg+S06MySH1E767U0jOhkN0ziUBqkjqouyzOVtTvLV6VOFpWAbU+qrjELRRPvY2DTqrD/csiaBn/cPwtovNwl6HXbQKgS8GTyV6/qfeu/FqXqfi1t3mm9QHNAr3DlZ7FI5hTg/SiU7SypQwP1p7FI0LNojlyT/4e1j32l8tIXHEZW/KMfuV1xvvOSspC264BoQzRJDIcMzDfieCvOAWXeXSjHXyMAsU7P7NEz0a3ro8hRJqMaik7QbwfkwuaaQFyX71FKJHEST57y3UlpmRRqGs874EutGRwZk3JsW1lviLgtWHWc/W8dKR0UaFgNXue2U+NNi/81MdP8+84YAKtJ2dqV5bmO2o6WWgGWXOySssQ5NYUy6vHxJr0JiOQBAmxHdoCFUDkDJ5oqery75KiyDLtQCiR0J2VZPPRYDiDbfFHiuxyaa0ng5WKXATs0ZyDVZON6YQxuoxp9O0WzM="}, {"salt": "Q4684+TLUb8BC7Rescsh3A==", "nonce": "U23sPCf4BeX51lDC", "ct": "X3cm5YAP9whU6IJAQoESYmOKoCxdmtR+MJhetzoDq6v657/6iP9umqXnnxF0zNdzcpwTRNFPkKDyqk9fZJVdWoa0kKRpjz2xHXxkPkJ0xGqUGjnA0TtHdzxSMUdRof9ddWTwNETPnonesXi4/L+KHWiPmYRLy8tv/BtGXt8rc8a/w4aS9qi0UJtuBetmLHLgBPPqqGcJsGFOBaJqVlnVemrNfEgrnF79U1VyitX/lJ/bCt8R0fIQXnNPOZyLXtnIgEQulnc688rdEBq7hfNFhMyVVPw7ElP+RAcWN0Az8kpilRQLWOu4UfmJXn/CnXq1dRuYJg/UJI1eUe0iRoeR9mgGMRF6FfeErCou9hyrDfCZD894Xr9xuwtl8kU6U5v7KH7BrEnUEJS2onfZCQ44msxjoIO0aeQRFGSM6s7gcUDrbybsWI7IZfbymFeFhjbZynYcDZtCdSdUgmzCcMQXlLKsV95vmrj8ijqnb8oAgDMez3OPdYeO59qVKJ3T4961Xg+WRXuR2Pk8liE9lyGIXnt3JWTWmDOKZClaKHmKHHDS/LrVO8W2bxG3lIpNmlCGbM45e2I3m8zh5GdDDEXjnV6jkY6gRq/8EQ0G3mE9DM+Wc7QmVj8CTZwoC80xYh7kOlGpvWn/Tr55rXI0Xic+WdgEuoUTd7OJe1H9mP6CHtoExwupuQ9nxbVFsz70BshrVM9r+QT0mDqluagd4T/OHA9kRehjDR2JW5RU44c04jH62EDgvn3H5Mf7r0rbJl9dWU7UaUYlXY8eOX5Bzn6JS+UBPsj4BH3CTmVk4//1ebimfae5iuf5cjTip6msyzh8rBd284S3p/OwM9PZ6JquugXTfIFF20MtRihykwNWqrRdNaAgeB6hxs00tsJK3GtLOjfk/RKL+FaVqUFUVKy3g5Vlg41m/tVd17rwyxeXAilgLGWM+2xD6TeW+i8In6p/DSUuPrM5j5KOJQ+o0n8xGW8fbBvaf8L1g45Tchf2BE5V2YUo7+6LX1ZPlf60MuA9svJNQCfc6of52eZnQpzYSETXTuthTX5zzAZ1ebFirwBnnO0JekkN68uJKTHPhVG9OMbHXoFv+o8cqxoO80sAfTy48AJOw8MY9EgZJqSn2v/XkOFKaSWFz66Kvdjpc7fGuDw9XYOo2GV0eY7MXWnZc65NrSO2aXr0B24bBy5+wUJLVgSLxDepLq30Fci0GSxMCyeYzJqClBWJ6YZnTpS1SuqbTfj4+4q49KgWaXDZds7E5YHztnbAeHHKN6C8fSMhUs9t7WUHrb3gnsp1yl/3cJ7vPMoeqr4lCVTyfZzvdq05IfMeKPd/BeW6orO25bLoV9zGRQQXfh28uS1T4MqQodIcaXj89kaFCdrO3HgLLX4="}, {"salt": "9aFbJ+7RwjXKPr+8XYpz/w==", "nonce": "rS/eL+gziKKk7PYF", "ct": "K39PycG+36fWzqSmHO4oDjcL3b12rjc43Z45Pj2PClUP6adwwgQTRioxCAs9xplhdcBCNPy5sZgVUmbi2s90hnOwug+Qy9VkNqMSuNDBs27XDszsjA9LuTLbxWgzkIamuYohUROPkf3QJiQeGTj61SloVkQnP2NpuB1V9v7r69JdUqovW6C7v0oX8UoVgQKTr2h7S9yxzpONwvkYB0/95ReoUmMO5qNHbgmZ19TGcKFPA7T75xSl4t/Wc7poyguAZahMnQsaWH0FGtPEqmz925XwV6Fqhiciblk92ZII1uVjudC0ZGkJtOkKptrs8Vgcp49meRo+Gdkd+ViQSaD7hX9xVfvdeBFMzqnc1tsZDgZoYm4ghw3obAnVwz6EpR+gUYm6ImNfYDijVnoKFE5/fZfhxrE48kFkPRo4BZ5R+Ygh2F8CgzhxR4mD2NjkC9+1ccD7Y+gtKAHLopOGGcl+b9Is+Vumh0SzjKzqKyznXUYzXWQeAGL8x5+1B/VoSf8eWTFX3Ysqu+FyC6ys16/8XjaE2p8w4lNvOC4oDIyAtXthUQEGU4+YdJf59ZQOteqCo1H3Cs29C87sVBCzev2IaF4Gua+OL5KE2nztgTPlRUksrXMUZa+WxLjBBzwS+dRK0xzNB9dyvU+dlK8IX+NjQXfzmYXR45e4O1p0XUTT1gG4pi1C3yZJI/+nc/JaETGY+SwurjII7TvJvu59ajO5SOcvuI9dtssaDgemKto0MArS2iFQtg8m520059R11LL12+f5SueuGyq1UB5TidJa9yxhUHY6IICj6OwiKdY2dVj+niThtnP8yykossWEPhpytuzqTo+xoal7ar5BNsk16hV2wVGVyyyTJ/ILMMm3UkzL/lxPF3YUoCubaLuPZ2AWCnl4ORYyPG60hWGVTI/yX8chsEq6sTPZyUpa9ZjDtLy7QHb+P/maz6gbLK31FeHX7GO24piEF62WKXLBLpHhXgXpl71iGmpuPd4svjZYuoRXJARIW6ikyPtGfMjOUPo/u+pvU3E2Mkfy0lKso2O1qDfnBMUFEq3vArCi7GodbvaFwjJzAa9703+wCJgzlk5Cz/fbdkLewC8NNSt/h3TmvSmQdAzG4Q8pTmKNs+8QNsBKcvTkmxhCr/iWc/+0CUzR4CfkkuWWkdfcvKVIjk/i13v5AuBC73hlNjejesBLJXDvqh1ROLw+ucd45VWTzMl4pMdAsmBhKp5byLLXAFoWrP1lCRZWAhnO0j9USD1kQjGpuDrdzSGd80TxdDsJs1vktMuzwc0KIHkwv323ptsIOhV37GW2WTmeSrkV+tJB8zctobcoKOIu6Hd9S8iPwWNCAsOrqaiL+V8MEpwlYKwdRQ/kC2yBXqrejqpQ2LXwrHc="}, {"salt": "Fex/ohrWeBzyuLO341Qnww==", "nonce": "YZfw/IydH2WpA/Lo", "ct": "M1pXW26/pllYCyIChnJx6ukCSqPkzAw8hs0DRK5FzQcbkjqwCzwATwuIWRoGDog+64iWDuASQ8nqjDpjOpszoohUxKDOQD2+fxfVbHOwt7FWm0T7svSIz5Fn+NVXK4duASDWTAtHQHn9Wq1wySEglnUulzzXQyomakO7LK8AI7zYZK+C33peuRG+5WBoOd4ssfqrdmQ00cddo9uBWppl+2GS8C+HCFDq3temcGguqdImMZ5Jr+WfXvZEHcxQXcrXBDfpVHgrPBoL3VQY4vUbzriDe/4+GdBEY4XEg76uRslU68JlxrVzEcn8P7tKEY6rBAKzJ+heHo+sa4XxAwUwJJPTiUxsnym3tcbxEzREHydy62f8O0OSXNgCE8tqm2/DlRcnCp3jzl0cmImiYO5PWxKbYj7pyS/3qJCrc7Ut/UhC4mAnOPTSA3I82JTHjkYHgo2gYmGqNbMrdRdURFqqRHZuK+1Y0uGBmhMxCKTZj7LINC4voXSQO9Qj4Zdk5cxjcE249giUMWJD21dt5HAr6OfefBDKbN8BmjRG2A4kGcWnkRFfzgcwId9d3hhbcN8HDIrxAo1CrhraQqjIhMsvV+QPhG0fBYML1cXFg3RY6EbaZj39ebiVuu8O8zQQ8vApAafYd0nhLuietK+1wJh90gYyjlpcVkRTaC1q38/oyTJdQk/D7eADf+0XeOAR9fuk4+srcYJAqVJ7mHKFh3t7UZfc8E8aatevLuO1HD1EKSisqM75RlqOUpEX/70vfW2lGJC4rSiJofDFG//qv7LejIlBZlUDTzUg3JXx1B4wpPY6fUHztkX3/UaZj5uUrDgI5RZIWfP8BsOC56qQd88rMQvPQUjyexszoJuK5Ju34nwQcom2hqKclGcBys/hvDXAwQ2IoUGw3ZKlwi+gJG6xqkIHu3Yx2w5M0KRhBXhpPqcmPo/lrzE72+tsVlChtky9W9rz/MHywi+AHZZyToTDnFkcOOggyA4VOskWFwekXEI5a436sazMnff4E9MljRLQbrjfd3sF8r8URpEWB4pi9fxj8Ki1y/XtSqJ7Iw4O5p944+ee7lhob3PGSWrtjAZHFtEp6XDWhFJIViQdttueSNoZfB1Rt77l/2klC/Ueej2lfBpoEOBq++VRVvhNUaYHsxtscPJhJoKdK7TuW0nt0SfR+/x++jw5XOn6envNFBYac4mWZ1hOombbJ/GnCB6SM4VlOi93e3UCxBTF4d4x3XwdVn/tkSJ5DXK3GEqkwzoKwdQEXghdJcddEUu2ONM/UKv/u/1wm/Tjg75rrXKNP89ffIP4yW4a++KXaCHOdXStEmDyZxIouuh+wR30udhtw119sUiihB0sa5z0CaBGu6aV0o/Mhirl5xrNMnjCX8k="}]}</script>
 <script>"use strict";
 
 // Everything above "DOM helpers" works without a document, so Node.js tests can
@@ -1297,28 +1536,41 @@ function createOrderWidget({ items }) {
   };
 }
 
+// The drawing comes from the template: its copy keeps the SVG namespace.
+function createEnvelopeWidget() {
+  const [drawing] = document.getElementById("envelope").children;
+  return { nodes: [drawing.cloneNode(true)] };
+}
+
 const WIDGETS = {
   cipher: createCipherWidget,
   logic: createLogicWidget,
   lock: createLockWidget,
   melody: createMelodyWidget,
   order: createOrderWidget,
+  envelope: createEnvelopeWidget,
 };
 
 // Page wiring.
 
 const SUCCESS_MILLISECONDS = 1200;
 const TILT_MILLISECONDS = 1000;
+// In characters. A longer quest name does not fit beside the mascot on a phone.
+const LONG_TITLE = 36;
 
 async function startQuest() {
   const mascot = document.getElementById("mascot");
   const reaction = document.getElementById("reaction");
   const finale = document.getElementById("finale");
+  const stamps = document.getElementById("stamps");
   const paws = document.getElementById("paws");
   const card = document.getElementById("card");
   const step = document.getElementById("step");
+  const questTitle = document.getElementById("quest-title");
+  const finalLabel = document.getElementById("final-label");
   const stageTitle = document.getElementById("stage-title");
   const stageText = document.getElementById("stage-text");
+  const signature = document.getElementById("signature");
   const widgetBox = document.getElementById("widget");
   const form = document.getElementById("answer-form");
   const answerField = document.getElementById("answer-field");
@@ -1328,6 +1580,9 @@ async function startQuest() {
   const result = document.getElementById("result");
   const hintButton = document.getElementById("hint-button");
   const hint = document.getElementById("hint");
+  const keep = document.getElementById("keep");
+  const printButton = document.getElementById("print-button");
+  const printHelp = document.getElementById("print-help");
   const restart = document.getElementById("restart");
   const restartButton = document.getElementById("restart-button");
   const restartConfirm = document.getElementById("restart-confirm");
@@ -1372,6 +1627,20 @@ async function startQuest() {
     message.className = state;
   }
 
+  // An absent line leaves no empty row.
+  function showLine(line, text) {
+    line.textContent = text ?? "";
+    line.hidden = text === undefined;
+  }
+
+  // A puzzle has no stamp, so it shows none of the drawings. The comparison converts
+  // nothing: the conversion of an unexpected value to a string can throw.
+  function showStamp(name) {
+    Array.from(stamps.children).forEach((drawing) => {
+      drawing.hidden = drawing.id.slice("stamp-".length) !== name;
+    });
+  }
+
   function toggleHint(open) {
     hint.hidden = !open;
     hintButton.setAttribute("aria-expanded", String(open));
@@ -1389,14 +1658,18 @@ async function startQuest() {
       : { nodes: [] };
     readAnswer = widget.readAnswer ?? (() => input.value);
 
+    card.className = isFinal ? "invitation" : "";
     showMascot("");
     // The large drawing replaces the small one.
     mascot.hidden = isFinal;
     finale.hidden = !isFinal;
     showPaws();
     step.textContent = isFinal ? "" : `Загадка ${solved.length + 1} из ${payload.stages.length}`;
+    showLine(finalLabel, content.label);
     stageTitle.textContent = content.title;
     stageText.textContent = content.text;
+    showLine(signature, content.signature);
+    showStamp(content.stamp);
     widgetBox.replaceChildren(...widget.nodes);
     form.hidden = isFinal;
     answerField.hidden = Boolean(widget.readAnswer);
@@ -1404,11 +1677,26 @@ async function startQuest() {
     showMessage("");
     // No answer comes after the final message, so the row would be a blank band.
     result.hidden = isFinal;
+    keep.hidden = !isFinal;
+    printHelp.className = "";
     hint.textContent = content.hint ?? "";
     hintButton.hidden = content.hint === undefined;
     toggleHint(false);
     restart.hidden = solved.length === 0;
     toggleRestart(false);
+  }
+
+  // The browser makes the PDF. Some browsers inside messengers have no print function,
+  // and others ignore the call, so the help line is always there. After a failure it is
+  // the result: a new text node makes a screen reader announce it.
+  function printInvitation() {
+    try {
+      globalThis.print();
+      printHelp.className = "";
+    } catch {
+      printHelp.textContent = printHelp.textContent;
+      printHelp.className = "failed";
+    }
   }
 
   // The input becomes read-only, not disabled: a disabled input loses focus
@@ -1458,7 +1746,6 @@ async function startQuest() {
       showMascot("happy");
       showPaws();
       await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
-      card.className = "";
       showStage(content);
       stageTitle.focus();
     } catch {
@@ -1503,6 +1790,7 @@ async function startQuest() {
     event.preventDefault();
     return button.disabled ? undefined : checkAnswer();
   });
+  printButton.addEventListener("click", printInvitation);
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
@@ -1522,7 +1810,8 @@ async function startQuest() {
 
   createPaws();
   document.title = payload.title;
-  document.getElementById("quest-title").textContent = payload.title;
+  questTitle.textContent = payload.title;
+  questTitle.className = Array.from(payload.title).length > LONG_TITLE ? "long" : "";
   setBusy(true);
   showStage(await restoreProgress());
   // This also clears a busy state that a reload restored.
