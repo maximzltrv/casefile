@@ -234,6 +234,7 @@ function fullSnapshot() {
       .filter((node) => node.attributes["aria-pressed"] === "true")
       .map(accessibleName),
     own: visible.filter(isOwnField).map((node) => node.value),
+    ownLimits: visible.filter(isOwnField).map((node) => node.attributes.maxlength),
     stamps: byId("stamps").children.filter(isVisible).map((stamp) => stamp.id),
     printHelp: isVisible(byId("print-help")) ? byId("print-help").textContent : null,
     printHelpState: byId("print-help").className,
