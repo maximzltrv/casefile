@@ -1,6 +1,7 @@
 """Limits of the invitation: what paper must show and what the screen must never hide."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -103,3 +104,41 @@ def test_paws_are_between_the_title_and_the_text(style: str) -> None:
 
 def test_older_safari_prints_in_colour(print_style: str) -> None:
     assert re.search(r"\bhtml {[^}]*-webkit-print-color-adjust: exact;", print_style)
+
+
+def test_text_of_the_documented_length_fits_on_one_page(style: str, print_style: str) -> None:
+    # The page breaks only in a browser, so add up the boxes of a card with one line of
+    # label, title and signature. Headless Chrome measures the same height.
+    readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
+    lines = number(r"at most (\d+)\s+printed\s+lines", readme)
+
+    def paper(selector: str, value: str) -> float:
+        return number(rf"\n  {re.escape(selector)} {{[^}}]*?\b{value}", print_style)
+
+    def screen(selector: str, value: str) -> float:
+        return number(rf"\n{re.escape(selector)} {{[^}}]*?\b{value}", style)
+
+    body_line = screen("body", r"font: [\d.]+rem/([\d.]+)")
+    title, text = ".invitation h2", ".invitation #stage-text"
+    rem = (
+        2 * paper("#card.invitation", r"padding: ([\d.]+)rem")
+        + paper("#final-label", r"font-size: ([\d.]+)rem") * body_line
+        + screen("#final-label", r"margin: 0 0 ([\d.]+)rem")
+        + paper(title, r"font-size: ([\d.]+)rem") * screen("h2", r"line-height: ([\d.]+)")
+        + paper(title, r"margin-bottom: ([\d.]+)rem")
+        + lines * paper(text, r"font-size: ([\d.]+)rem") * paper(text, r"line-height: ([\d.]+)")
+        + screen("#stage-text", r"margin: 0 0 ([\d.]+)rem")
+        + screen("#signature", r"font: italic ([\d.]+)rem")
+        * screen("#signature", r"font: italic [\d.]+rem/([\d.]+)")
+        + paper("#signature", r"margin: [\d.]+rem 0 ([\d.]+)rem")
+        + paper(".guest", r"width: ([\d.]+)rem") * 216 / 150
+    )
+    border = 2 * screen("#card.invitation", r"border: (\d+)px") * MM_PER_PX
+    card = rem * paper("html", r"font-size: (\d+)pt") * MM_PER_PT + border
+
+    assert paper("main", r"padding: (\d+)mm") + card < 297
+
+
+def test_paper_keeps_the_face_of_the_invitation(print_style: str) -> None:
+    # A `font` shorthand would replace the serif face without a `font-family` line.
+    assert not re.search(r"\bfont(?:-family)?:", print_style)
