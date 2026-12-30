@@ -87,6 +87,17 @@ def test_content_security_policy_matches_the_inline_blocks(page: Page) -> None:
     assert tags.index("meta") + 1 < min(tags.index("style"), tags.index("script"))
 
 
+def test_no_meta_can_navigate_away(page: Page) -> None:
+    # A refresh leaves the page, and the Content-Security-Policy does not stop it.
+    values = [
+        (element.tag, (element.attrs["http-equiv"] or "").lower())
+        for element in page.elements
+        if "http-equiv" in element.attrs
+    ]
+
+    assert values == [("meta", "content-security-policy")]
+
+
 def test_page_metadata(page: Page) -> None:
     assert page.find("html").attrs["lang"] == "ru"
     assert page.find("meta", name="robots").attrs["content"] == "noindex, nofollow"

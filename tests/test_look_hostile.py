@@ -49,6 +49,10 @@ def test_no_attribute_can_load_a_resource(example: Page) -> None:
         for name, value in element.attrs.items():
             assert "url(" not in (value or "").lower(), (element.tag, name)
             assert not (value or "").strip().startswith("//"), (element.tag, name)
+            # The base64 of a hash in the policy can hold "//" by chance. Another
+            # test compares the whole policy.
+            if element.attrs.get("http-equiv") != "Content-Security-Policy":
+                assert "//" not in (value or ""), (element.tag, name)
 
 
 def test_browser_never_repaints_the_page_for_a_dark_theme(example: Page) -> None:
