@@ -533,6 +533,11 @@ button:disabled {
   margin-bottom: 1rem;
 }
 
+/* The letters of this face are smaller than those of the system face at the same size. */
+.invitation #stage-text {
+  font: 1.25rem/1.5 Georgia, "Times New Roman", serif;
+}
+
 #signature {
   margin: 0 0 1rem;
   font: italic 1.125rem/1.4 Georgia, "Times New Roman", serif;
@@ -827,9 +832,13 @@ th {
     display: none;
   }
 
+  /* A long text continues on a second page. `clone` gives each page the space at the top
+     and a whole frame; the drawings follow the last lines. */
   main {
     max-width: none;
-    padding: 14mm 14mm 0;
+    padding: 26mm 16mm 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   #card {
@@ -837,12 +846,28 @@ th {
     break-inside: avoid;
   }
 
-  /* The proportion fills the page at any width that the browser gives. The room below
-     the card is for a browser that adds its own margins. */
+  /* The card is in the middle of an A4 page. Its height follows the width that the
+     browser gives, so it also fits a Letter page or a page with added margins. */
   #card.invitation {
+    box-sizing: border-box;
     justify-content: center;
-    aspect-ratio: 1 / 1.38;
-    padding: 2.5rem 3rem;
+    aspect-ratio: 1 / 1.37;
+    padding: 2rem 3rem;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .invitation #stage-text {
+    font-size: 1.125rem;
+    line-height: 1.45;
+    orphans: 3;
+    widows: 3;
+  }
+
+  #signature,
+  #finale {
+    break-before: avoid;
+    break-inside: avoid;
   }
 
   #final-label {

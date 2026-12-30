@@ -354,14 +354,14 @@ function installAudio(mode) {
   return log;
 }
 
-// Print modes: "standard", "missing" or "broken" (the call throws). Returns the list of
-// the states at each call.
+// Print modes: "standard", "missing", "broken" (every call throws) or "flaky" (only the
+// first call throws). Returns the list of the states at each call.
 function installPrint(mode) {
   const calls = [];
   if (mode !== "missing") {
     globalThis.print = () => {
       calls.push(fullSnapshot());
-      if (mode === "broken") {
+      if (mode === "broken" || (mode === "flaky" && calls.length === 1)) {
         throw new Error("synthetic print failure");
       }
     };

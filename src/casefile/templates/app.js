@@ -538,10 +538,11 @@ async function startQuest() {
     line.hidden = text === undefined;
   }
 
-  // A puzzle has no stamp, so it shows none of the drawings.
+  // A puzzle has no stamp, so it shows none of the drawings. The comparison converts
+  // nothing: the conversion of an unexpected value to a string can throw.
   function showStamp(name) {
     Array.from(stamps.children).forEach((drawing) => {
-      drawing.hidden = drawing.id !== `stamp-${name}`;
+      drawing.hidden = drawing.id.slice("stamp-".length) !== name;
     });
   }
 

@@ -274,6 +274,36 @@ def test_invitation_shows_the_chosen_stamp(run_app: RunApp, stamp: str) -> None:
     assert finished(run_app, page)["states"][0]["stamps"] == [f"stamp-{stamp}"]
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        *(
+            {"stamp": stamp}
+            for stamp in ("moon", "", None, 7, True, {}, {"toString": None}, [], ["star"])
+        ),
+    ],
+    ids=repr,
+)
+def test_unexpected_stamp_shows_no_drawing(
+    run_app: RunApp, monkeypatch: pytest.MonkeyPatch, fields: dict[str, object]
+) -> None:
+    # The loader rejects these values, so replace the content just before the encryption.
+    content = {"kind": "final", "title": "Финал", "text": "Секретный текст"} | fields
+    monkeypatch.setattr("casefile.crypto.content_to_json", lambda _: content)
+    page = build(envelope_quest())
+
+    played = drive(run_app, page, *SOLVE)["states"][-1]
+    (restored,) = finished(run_app, page)["states"]
+
+    for state in (played, restored):
+        assert (state["title"], state["text"]) == ("Финал", "Секретный текст")
+        assert (state["cardState"], state["finale"], state["stamps"]) == ("invitation", True, [])
+        # An exception during a check shows a message or leaves the page busy.
+        assert (state["message"], state["busy"]) == ("", [False, False])
+        assert "Сохранить PDF" in state["buttons"]
+
+
 def test_page_holds_every_stamp_and_shows_none(page: Page) -> None:
     stamps = page.find("div", id="stamps")
     boxes = [e for e in page.elements if e.parent == page.elements.index(stamps)]
@@ -331,6 +361,15 @@ def test_failed_print_shows_the_help_line_as_the_result(
     assert (second["title"], second["printHelpState"]) == ("Финал", "")
 
 
+def test_successful_print_clears_the_failure(run_app: RunApp, page: Page) -> None:
+    result = finished(run_app, page, PRINT, PRINT, print="flaky")
+
+    _, failed, printed = result["states"]
+    assert len(result["prints"]) == 2
+    assert failed["printHelpState"] == "failed"
+    assert printed == failed | {"printHelpState": ""}
+
+
 def test_failure_is_announced_and_visible(page: Page, style: str) -> None:
     assert page.find("p", id="print-help").attrs["role"] == "status"
     assert re.search(r"^#print-help\.failed {[^}]*font-weight: 600;", style, re.MULTILINE)
@@ -363,6 +402,19 @@ def test_text_of_the_invitation_has_enough_contrast(style: str) -> None:
         assert contrast(color, "#1c3564") >= 4.5
 
 
+def test_text_of_the_invitation_has_the_face_of_the_title(style: str, print_style: str) -> None:
+    serif = 'Georgia, "Times New Roman", serif;'
+    assert re.search(rf"^h1,\nh2 {{\s*font-family: {serif}", style, re.MULTILINE)
+    assert re.search(
+        rf"^\.invitation #stage-text {{\s*font: 1\.25rem/1\.5 {serif}\s*}}", style, re.MULTILINE
+    )
+    # The puzzles keep the system face, and paper changes the size only.
+    (puzzle,) = re.findall(r"^#stage-text {(.*?)}", style, re.MULTILINE | re.DOTALL)
+    assert "font" not in puzzle
+    assert "font-family" not in print_style
+    assert re.search(r"^#signature {[^}]*font: italic ", style, re.MULTILINE)
+
+
 def test_paper_shows_only_the_card(page: Page, print_style: str) -> None:
     hidden = re.search(r"([^{}]*){\s*display: none;\s*}", print_style)
     assert hidden
@@ -392,12 +444,37 @@ def test_paper_is_one_light_a4_page_in_colour(style: str, print_style: str) -> N
     # The text size of the phone must not push the card to a second page.
     assert re.search(r"\bhtml {\s*font-size: \d+pt;", print_style)
     assert "!important" not in print_style
-    # The card keeps its screen size below the A4 height at the full width of the page.
-    ratio = re.search(r"aspect-ratio: 1 / ([\d.]+);", print_style)
-    padding = re.search(r"padding: (\d+)mm (\d+)mm 0;", print_style)
-    assert ratio
+
+
+def test_printed_card_is_in_the_middle_of_the_page(print_style: str) -> None:
+    (card,) = re.findall(r"^  #card\.invitation {(.*?)}", print_style, re.MULTILINE | re.DOTALL)
+    padding = re.search(r"\bmain {[^}]*padding: (\d+)mm (\d+)mm 0;", print_style)
+    ratio = re.search(r"aspect-ratio: 1 / ([\d.]+);", card)
     assert padding
-    assert (210 - 2 * int(padding[2])) * float(ratio[1]) + int(padding[1]) < 297
+    assert ratio
+    # Only then the proportion includes the padding and the border.
+    assert "box-sizing: border-box;" in card
+
+    def space_below(width: float, height: float) -> float:
+        return height - int(padding[1]) - (width - 2 * int(padding[2])) * float(ratio[1])
+
+    assert space_below(210, 297) == pytest.approx(int(padding[1]), abs=2)
+    # A browser that ignores the page size lays the card out on a Letter page.
+    assert space_below(215.9, 279.4) > 0
+
+
+def test_long_text_continues_in_a_whole_frame_with_the_drawings(print_style: str) -> None:
+    clone = r"-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;"
+    for selector in ("main", r"#card\.invitation"):
+        assert re.search(rf"^  {selector} {{[^}}]*{clone}", print_style, re.MULTILINE)
+    assert re.search(
+        r"^  \.invitation #stage-text {[^}]*orphans: 3;\s*widows: 3;", print_style, re.MULTILINE
+    )
+    assert re.search(
+        r"^  #signature,\n  #finale {\s*break-before: avoid;\s*break-inside: avoid;",
+        print_style,
+        re.MULTILINE,
+    )
 
 
 # Long quest names.
