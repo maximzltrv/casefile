@@ -179,6 +179,18 @@ def test_message_without_a_letter_of_the_key(message: str, key: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("message", "key"), [("Ёж", "ааб"), ("5 ёж, Zoo", "ААбв"), ("Zo, ёж", "aab")]
+)
+def test_key_that_does_not_reach_the_message(message: str, key: str) -> None:
+    assert error_of(message=message, key=key) == (
+        "puzzle 1, cipher: 'key' does not change the message"
+    )
+    # One more letter meets the first key letter that moves.
+    longer = message + ("ж" if key[0] in "аА" else "z")
+    assert parse_quest(definition(message=longer, key=key))
+
+
 # The page.
 
 

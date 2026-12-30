@@ -62,7 +62,8 @@ Add exactly one of these parameters:
 - `key`: each letter moves by the next letter of a key word, and the player types
   the word. One word of 3 to 16 letters, only Latin or only Russian. It cannot hold
   `ё` or consist of only the first letter of the alphabet. The message must hold a
-  letter of the same alphabet. Letters of the other alphabet stay readable.
+  letter of the same alphabet. Letters of the other alphabet stay readable. The build
+  rejects a key that does not change the message.
 
 The page does not show the key word or its length, so the text of the puzzle must
 lead to the word. For example, the text mentions an object and says that its name is

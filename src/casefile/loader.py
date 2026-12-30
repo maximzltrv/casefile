@@ -197,7 +197,12 @@ def _encrypt_with_key(message: str, key: object, where: str) -> str:
         raise QuestError(
             f"{where}: 'message' must hold at least one letter of the alphabet of 'key'"
         )
-    return shift_by_key(message, key)
+    ciphertext = shift_by_key(message, key)
+    # The first letter of the alphabet moves nothing, so a short message can meet only
+    # such letters of the key.
+    if ciphertext == message:
+        raise QuestError(f"{where}: 'key' does not change the message")
+    return ciphertext
 
 
 def _encrypt_with_shift(message: str, shift: object, where: str) -> str:
