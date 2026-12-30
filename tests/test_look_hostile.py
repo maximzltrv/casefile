@@ -152,3 +152,69 @@ def test_second_game_repeats_the_whole_decoration(run_app: RunApp) -> None:
     assert (wrong["mascot"], wrong["finale"], wrong["paws"]) == ("puzzled", False, [EMPTY])
     assert second == final
     assert [(s["mascot"], s["cardState"]) for s in result["successes"]] == [("happy", "solved")] * 2
+
+
+# The small face and the step, final gate.
+
+
+def test_style_sheet_cannot_load_a_resource(example: Page) -> None:
+    # Function names have no fixed case, and image-set() takes an address without url().
+    style = example.find("style").text.lower()
+
+    assert not re.search(r"\b(url|src|image|image-set|cross-fade)\(|@import|@font-face|//", style)
+
+
+def test_both_faces_agree_at_every_moment(run_app: RunApp, page: Page) -> None:
+    empty = (("type", ""), SUBMIT)
+
+    result = drive(
+        run_app, page, *empty, *WRONG, *WRONG, WAIT, *WRONG, *RIGHT, *empty, *RESTART, *RIGHT * 3
+    )
+
+    moments = [*result["states"], *result["decrypting"], *result["successes"]]
+    assert {state["reaction"] for state in moments} == {"", "puzzled", "happy"}
+    for state in moments:
+        # The final message hides the mascot. Its small face must be calm.
+        assert state["reaction"] == (state["mascot"] or "")
+
+
+def test_style_sheet_draws_the_face_of_the_state(example: Page) -> None:
+    style = example.find("style").text
+
+    assert re.search(
+        r"^\.happy \.face-happy,\n\.puzzled \.face-puzzled {\s*display: inline;", style, re.M
+    )
+    hidden = re.search(r"([^{}]*){\s*display: none;\s*}", style)
+    assert hidden
+    assert {selector.strip() for selector in hidden[1].split(",")} == {
+        ".face-happy", ".face-puzzled", ".happy .face-calm", ".puzzled .face-calm",
+    }  # fmt: skip
+
+
+def test_style_sheet_hides_no_text(example: Page) -> None:
+    # The fake page knows only the `hidden` attribute, so a rule could hide the step
+    # or the result and no other test would fail.
+    for selector in ("#step", "#message", ".result", ".heading"):
+        assert not re.search(r"display: none|visibility|opacity|clip", rule(example, selector))
+
+
+def test_small_face_fits_its_row(example: Page) -> None:
+    # With large text the face gives way to the word beside it.
+    assert re.search(r"flex: 0 1 ", rule(example, "#reaction"))
+    # The jump follows the size of the drawing: a fixed length throws the small face
+    # over the check button.
+    hop = re.search(
+        r"@keyframes hop {\s*50% {\s*transform: translateY\(-(\d+)%\);", example.find("style").text
+    )
+    assert hop
+    assert int(hop[1]) <= 10
+
+
+def test_step_comes_into_view_with_the_title(example: Page) -> None:
+    # The focus scrolls only to the title, and the step is above it.
+    margin = re.search(
+        r"^h2 {[^}]*scroll-margin-top: ([\d.]+)rem;", example.find("style").text, re.M
+    )
+
+    assert margin
+    assert float(margin[1]) >= 2
