@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001 - Cyrillic test data
-"""The program window, the drawings and the reactions of the mascot."""
+"""The heading, the drawings, the progress and the reactions of the mascot."""
 
 import re
 from collections.abc import Callable, Iterator
@@ -69,12 +69,9 @@ def test_drawings_are_hidden_from_assistive_technology(example: Page) -> None:
             assert element.tag not in {"a", "button", "title", "text", "image", "animate"}
 
 
-def test_window_buttons_are_only_a_drawing(example: Page) -> None:
-    drawing = example.find("svg", **{"class": "window-buttons"})
-
-    assert drawing.attrs["aria-hidden"] == "true"
-    assert not {"button", "a"} & {outer.tag for outer in ancestors(example, drawing)}
+def test_page_has_only_its_own_buttons(example: Page) -> None:
     buttons = [e.attrs["id"] for e in example.elements if e.tag == "button"]
+
     assert buttons == ["submit", "hint-button", "restart-button", "restart-yes", "restart-no"]
 
 
@@ -97,24 +94,67 @@ def test_example_page_stays_small(html: str) -> None:
     assert len(html.encode()) < 80 * 1024
 
 
-# The window and the footer.
+# The heading above the card.
 
 
-def test_title_bar_holds_the_page_heading(run_app: RunApp) -> None:
+def test_quest_name_is_the_heading_above_the_card(run_app: RunApp) -> None:
     title = "Очень длинное название " * 10
     quest = quest_of("text")
     page = build(Quest(title, quest.puzzles, FinalMessage("Финал", "Конец")))
 
     (heading,) = (element for element in page.elements if element.tag == "h1")
-    assert any(e.attrs.get("class") == "title-bar" for e in ancestors(page, heading))
+    card = page.find("article", id="card")
+    assert heading.attrs["id"] == "quest-title"
+    assert not any(outer is card for outer in ancestors(page, heading))
+    order = [element.attrs.get("id") for element in page.elements]
+    assert order.index("quest-title") < order.index("card")
     assert run_app("play", **page.as_request(), inputs=[])[0]["questTitle"] == title
 
 
-def test_footer_is_static(example: Page) -> None:
-    assert example.find("span", **{"class": "counter"}).text == "000001"
-    assert "counter" not in example.script
-    (joke,) = (e.text for e in example.elements if e.text.startswith("Сайт лучше всего смотреть"))
-    assert "800×600" in joke
+def test_mascot_has_its_own_place_beside_the_heading(example: Page) -> None:
+    # Two items of one row that wraps, so the mascot never covers the quest name.
+    heading = example.find("h1", id="quest-title")
+    mascot = example.find("div", id="mascot")
+    style = example.find("style").text
+
+    assert heading.parent is not None
+    assert heading.parent == mascot.parent
+    assert example.elements[heading.parent].attrs["class"] == "masthead"
+    assert re.search(r"^\.masthead {\s*display: flex;\s*flex-wrap: wrap;", style, re.MULTILINE)
+    (place,) = re.findall(r"^#mascot {(.*?)}", style, re.MULTILINE | re.DOTALL)
+    assert "position: relative;" in place
+    assert not re.search(r"\b(top|right|bottom|left|inset|transform):", place)
+    # The mascot sinks less than the padding of the card, so it covers no text there.
+    (sink,) = re.findall(r"margin: 0 [\d.]+rem -([\d.]+)rem auto;", place)
+    (padding,) = re.findall(r"^#card {[^}]*padding: ([\d.]+)rem", style, re.MULTILINE)
+    assert float(sink) < float(padding)
+
+
+def test_page_holds_no_part_of_the_program_window(html: str, example: Page) -> None:
+    classes = {name for e in example.elements for name in (e.attrs.get("class") or "").split()}
+    ids = {element.attrs.get("id") for element in example.elements}
+
+    removed = {"title-bar", "window-buttons", "window-body", "status-bar", "counter", "sparkle"}
+    assert not removed & (classes | ids)
+    assert not [element for element in example.elements if element.tag == "footer"]
+    style = example.find("style").text
+    for name in ("title-bar", "window", "status-bar", "sparkle", "footer", "--gel"):
+        assert name not in style
+    for font in ("Verdana", "Tahoma", "Trebuchet"):
+        assert font not in style
+    for text in ("посетитель", "000001", "800×600"):
+        assert text not in html
+
+
+def test_every_class_of_the_style_sheet_is_in_use(example: Page) -> None:
+    style = re.sub(r"/\*.*?\*/", "", example.find("style").text, flags=re.DOTALL)
+    selectors = " ".join(re.findall(r"([^{}]+){", style))
+    names = set(re.findall(r"\.([a-z][\w-]*)", selectors))
+    used = {name for e in example.elements for name in (e.attrs.get("class") or "").split()}
+
+    # The script sets the other classes; it makes `mark-1` and `mark-2` from a number.
+    unused = {name for name in names - used if not re.search(rf"\b{name}\b", example.script)}
+    assert unused == {"mark-1", "mark-2"}
 
 
 def test_animations_change_only_transform_and_opacity(example: Page) -> None:
@@ -311,9 +351,8 @@ def test_step_is_above_the_title_and_describes_it(example: Page) -> None:
     assert title.attrs["aria-describedby"] == "step"
     order = [element.attrs.get("id") for element in example.elements]
     assert order.index("quest-title") < order.index("step") < order.index("stage-title")
-    body = example.find("div", **{"class": "window-body"})
-    assert step.parent is not None
-    assert example.elements[step.parent] is body
+    card = example.find("article", id="card")
+    assert any(outer is card for outer in ancestors(example, step))
 
 
 @pytest.mark.parametrize("solved", [0, 1, 2, 3])
@@ -329,6 +368,26 @@ def test_step_is_exposed_once(run_app: RunApp, page: Page, solved: int) -> None:
 
 
 # The paws.
+
+
+def test_paws_are_beside_the_step(example: Page) -> None:
+    step = example.find("p", id="step")
+    paws = example.find("div", id="paws")
+
+    assert step.parent is not None
+    assert step.parent == paws.parent
+    assert example.elements[step.parent].attrs == {"class": "progress"}
+    # Nothing is between the text and the paws, and the title comes after both.
+    order = [element.attrs.get("id") for element in example.elements]
+    assert order.index("paws") == order.index("step") + 1
+    assert order.index("paws") < order.index("stage-title")
+
+
+def test_many_paws_wrap_inside_the_card(example: Page) -> None:
+    style = example.find("style").text
+
+    for selector in (r"\.progress", "#paws"):
+        assert re.search(rf"^{selector} {{[^}}]*flex-wrap: wrap;", style, re.MULTILINE)
 
 
 def test_paws_count_the_solved_puzzles(run_app: RunApp) -> None:

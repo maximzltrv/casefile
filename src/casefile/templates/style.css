@@ -1,4 +1,4 @@
-/* A program window of the 2000s in a New Year night sky. System fonts, gradients
+/* Night sky, paper card, gold accents, shiba inu drawings. System fonts, gradients
    and inline drawings only: the page must not request any file. */
 
 :root {
@@ -12,35 +12,18 @@
   --line: #8f7a5c;
   --green: #1d5a3c;
   --red: #a3211c;
-  --silver: #e6eaf4;
-  --frame: #1c4fb8;
-  --coat: #c4561d;
-  /* The highlight of a gel button. It is bright only above the text, so that the
-     text keeps its contrast. */
-  --gel: linear-gradient(
-    rgb(255 255 255 / 55%),
-    rgb(255 255 255 / 18%) 24%,
-    rgb(255 255 255 / 10%) 50%,
-    transparent 50%,
-    rgb(0 0 0 / 14%)
-  );
-  --title-font: "Trebuchet MS", Tahoma, Verdana, sans-serif;
 }
 
 html {
   background: var(--night);
 }
 
-/* The space under the footer is padding: a margin would collapse through the body
-   and show the plain background of the page. */
 body {
-  box-sizing: border-box;
-  min-height: 100vh;
   margin: 0;
-  padding-bottom: 1.5rem;
+  min-height: 100vh;
   background: linear-gradient(var(--night), #1c3564);
   color: #eef3ff;
-  font: 1rem/1.5 Verdana, Tahoma, "Trebuchet MS", sans-serif;
+  font: 1.125rem/1.5 system-ui, sans-serif;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
 }
@@ -93,68 +76,6 @@ body {
   }
 }
 
-/* Four-point stars. They stay near the edges, away from the window. */
-.sparkle {
-  position: fixed;
-  top: 2.5rem;
-  right: 8%;
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: #fff;
-  animation: sparkle 2.8s ease-in-out infinite alternate;
-}
-
-.sparkle:nth-of-type(2) {
-  top: 4.75rem;
-  right: 24%;
-  width: 1rem;
-  height: 1rem;
-  fill: var(--gold);
-  animation-delay: -0.9s;
-}
-
-.sparkle:nth-of-type(3) {
-  top: 2.75rem;
-  right: 46%;
-  width: 0.875rem;
-  height: 0.875rem;
-  fill: #a9ccff;
-  animation-delay: -1.7s;
-}
-
-.sparkle:nth-of-type(4) {
-  top: auto;
-  right: 4%;
-  bottom: 22%;
-  fill: var(--gold);
-  animation-delay: -2.3s;
-}
-
-.sparkle:nth-of-type(5) {
-  top: 45%;
-  right: auto;
-  left: 5%;
-  fill: #a9ccff;
-  animation-delay: -1.3s;
-}
-
-.sparkle:nth-of-type(6) {
-  top: auto;
-  right: auto;
-  bottom: 9%;
-  left: 4%;
-  width: 1rem;
-  height: 1rem;
-  animation-delay: -0.4s;
-}
-
-@keyframes sparkle {
-  from {
-    opacity: 0.25;
-    transform: scale(0.6);
-  }
-}
-
 .garland {
   position: relative;
   display: block;
@@ -195,23 +116,50 @@ body {
   }
 }
 
-/* A stacking context of its own keeps the glow of the window above the sky. */
+/* A stacking context of its own keeps the glow of the card above the sky. The space
+   at the end is padding: a margin would show the plain background of the page. */
 main {
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 0.5rem 0.5rem 1rem;
+  padding: 0.5rem 0.75rem 2rem;
 }
 
-/* The mascot looks over the top edge of the window: its head is behind the window
-   and its paws are in front of it. */
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.25;
+}
 
+/* The quest name and the mascot side by side. If the longest word of the name does not
+   fit beside the mascot, the mascot moves to its own line. */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+h1 {
+  flex: 1 1 10rem;
+  max-width: 100%;
+  margin: 0.5rem 0 1rem;
+  color: var(--gold);
+  font-size: 1.625rem;
+  /* Unlike `anywhere`, this keeps the longest word in the minimum width. */
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+/* The mascot looks over the top edge of the card: its head is behind the card
+   and its paws are in front of it. */
 #mascot {
   position: relative;
+  align-self: flex-end;
   width: 5.75rem;
-  margin: 0 0 -0.75rem 0.75rem;
+  /* The magnifying glass takes the space on the right. */
+  margin: 0 1.375rem -0.75rem auto;
   line-height: 0;
 }
 
@@ -266,35 +214,45 @@ main {
   }
 }
 
-/* The window */
-
 /* No z-index here: the glow must reach the layer below the mascot. */
 #card {
   position: relative;
-  border: 3px solid var(--frame);
-  border-top-color: #5f94f5;
-  border-left-color: #3f78e0;
-  border-radius: 0.625rem 0.625rem 0.25rem 0.25rem;
+  padding: 1.25rem 1rem;
+  border-top: 4px solid var(--gold);
+  border-radius: 0.5rem;
   background: var(--paper);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
   color: var(--ink);
 }
 
 #card.solved {
-  border-color: var(--gold);
+  box-shadow: none;
 }
 
-/* A shadow that fades in, behind the mascot, the window and the restart button. An
-   animation of the shadow itself repaints. */
+/* The ring and the glow of the success state. They lie behind the mascot, the card and
+   the restart button. */
+#card::before,
 #card::after {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -3px;
+  inset: -4px 0 0;
   border-radius: inherit;
-  box-shadow: 0 0 2.5rem 0.75rem var(--gold);
   opacity: 0;
   pointer-events: none;
+}
+
+#card::before {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+
+/* This shadow fades in. An animation of the shadow itself repaints. */
+#card::after {
+  box-shadow: 0 0 2.5rem 0.75rem var(--gold);
+}
+
+#card.solved::before {
+  opacity: 1;
 }
 
 #card.solved::after {
@@ -307,47 +265,52 @@ main {
   }
 }
 
-.title-bar {
+/* The step text and one paw per puzzle. Many paws move to their own line. */
+.progress {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.75rem 0.5rem 0.5rem 0.75rem;
-  border-bottom: 1px solid #0c2f7a;
-  border-radius: 0.375rem 0.375rem 0 0;
-  /* The light part ends above the text, also when a long title makes the bar tall. */
-  background: linear-gradient(#6ea2ff, #2a63d4 8px, #1f52bd 60%, #17419c);
-}
-
-h1,
-h2 {
-  font-family: var(--title-font);
-  line-height: 1.25;
-}
-
-h1 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: #fff;
-  font-size: 1.125rem;
-  text-shadow: 1px 1px 1px #0c2f7a;
-}
-
-.window-buttons {
-  flex: none;
-  width: 70px;
-  height: 22px;
-}
-
-.window-body {
-  padding: 1rem 0.875rem;
-  box-shadow: inset 0 2px 3px rgb(42 33 24 / 25%);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.25rem;
 }
 
 #step {
-  margin: 0 0 0.25rem;
+  margin: 0;
   color: var(--muted);
   font-size: 0.9375rem;
+}
+
+/* The final message has no step: only the paws stay. */
+#step:empty {
+  display: none;
+}
+
+#paws {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem;
+}
+
+.paw {
+  width: 1.125rem;
+  height: 1.125rem;
+  overflow: visible;
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.paw.filled {
+  fill: #c4561d;
+  stroke: #6b3013;
+  animation: stamp 0.4s ease-out;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
 }
 
 /* The title and, on the final message, the large drawing. With large text the
@@ -363,10 +326,9 @@ h2 {
   flex: 1 1 8rem;
   min-width: 0;
   margin: 0 0 0.5rem;
-  color: #173f94;
   font-size: 1.375rem;
-  /* The step above the title comes into view with the title. */
-  scroll-margin-top: 3rem;
+  /* The progress above the title comes into view with the title. */
+  scroll-margin-top: 4rem;
 }
 
 h2:focus {
@@ -382,46 +344,6 @@ h2:focus {
 #finale svg {
   display: block;
   width: 100%;
-}
-
-.status-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 1.75rem;
-  padding: 0.25rem 0.75rem;
-  border-top: 1px solid #9aa6c0;
-  border-radius: 0 0 0.125rem 0.125rem;
-  background: linear-gradient(#fff, var(--silver) 20%, #cfd6e6);
-}
-
-#paws {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.paw {
-  width: 1.25rem;
-  height: 1.25rem;
-  overflow: visible;
-  fill: #fff;
-  stroke: #5b6a8a;
-  stroke-width: 1.5;
-}
-
-.paw.filled {
-  fill: var(--coat);
-  stroke: #6b3013;
-  animation: stamp 0.4s ease-out;
-}
-
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.8);
-  }
 }
 
 #stage-text {
@@ -451,23 +373,13 @@ button {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
-  border: 1px solid #7d8aa8;
-  border-radius: 0.625rem;
-  background: #cbd6ec;
-  background-image: var(--gel);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 80%),
-    0 2px 3px rgb(0 0 0 / 30%);
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
   color: var(--ink);
-  font-family: Tahoma, Verdana, "Trebuchet MS", sans-serif;
   cursor: pointer;
   /* No zoom on a double tap. */
   touch-action: manipulation;
-}
-
-button:active:enabled {
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / 60%);
-  transform: translateY(1px);
 }
 
 button:disabled {
@@ -484,27 +396,25 @@ button:disabled {
   min-height: 2.75rem;
   margin-top: 0.25rem;
   padding: 0.625rem;
-  border: 2px inset #b9c2d6;
-  border-radius: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
   background: #fff;
   color: var(--ink);
 }
 
 #submit {
-  min-height: 3.25rem;
   margin-top: 0.75rem;
-  padding: 0.625rem 0.25rem;
-  border-color: #0d3a24;
-  border-radius: 1.625rem;
-  background: #17633f;
-  background-image: var(--gel);
+  /* No side padding: with large text the label needs the whole width. */
+  padding: 0.625rem 0;
+  border-color: var(--green);
+  background: var(--green);
   color: #fff;
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .secondary {
-  padding: 0.25rem 0.75rem;
+  padding: 0.25rem 1rem;
+  background: transparent;
 }
 
 /* The row has room for the face and for two lines from the start, so a result moves
@@ -562,7 +472,7 @@ button:disabled {
 }
 
 #restart {
-  margin-top: 1rem;
+  margin-top: 1.5rem;
   text-align: center;
 }
 
@@ -570,19 +480,7 @@ button:disabled {
   padding: 0.25rem 1rem;
   border-color: #9db4dd;
   background: var(--night);
-  background-image: var(--gel);
-  color: #fff;
-}
-
-#restart-confirm {
-  padding: 0.75rem 0.5rem;
-  border: 2px outset #7f9ddb;
-  border-radius: 0.375rem;
-  background: #14264d;
-}
-
-#restart-question {
-  margin: 0 0 0.5rem;
+  color: #eef3ff;
 }
 
 /* The margins keep 12 px between the buttons, also when they wrap. */
@@ -593,44 +491,12 @@ button:disabled {
 #restart #restart-yes {
   border-color: #ffb4ab;
   background: var(--red);
-  background-image: var(--gel);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 #restart :focus-visible {
   outline-color: var(--gold);
-}
-
-/* The box keeps the snow and the stars away from the text. */
-footer {
-  position: relative;
-  box-sizing: border-box;
-  width: fit-content;
-  max-width: calc(100% - 1rem);
-  margin: 0 auto;
-  padding: 0.5rem 0.75rem;
-  border: 2px inset #7f9ddb;
-  background: #0a1329;
-  color: #c8d6f5;
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-footer p {
-  margin: 0.25rem 0;
-}
-
-.counter {
-  display: inline-block;
-  padding: 0 0.25rem 0 0.375rem;
-  border: 1px solid #56688f;
-  background: #000;
-  color: #6dff8f;
-  font-family: "Courier New", monospace;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.125rem;
 }
 
 .caption,
@@ -727,8 +593,6 @@ th {
   min-width: 3.5rem;
   box-sizing: border-box;
   padding: 0.25rem;
-  /* Narrower than the font of the body, so that short names stay whole. */
-  font-family: var(--title-font);
   hyphens: auto;
 }
 
@@ -736,9 +600,6 @@ th {
   display: block;
   width: 100%;
   border: 0;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: none;
   font-size: 1.25rem;
 }
 
@@ -797,9 +658,8 @@ th {
   padding: 0.25rem 0.125rem;
   border-color: #a97b16;
   border-radius: 2rem 2rem 0.5rem 0.5rem;
-  /* One tone behind the label; the shine and the shade stay at the edges. */
-  background: linear-gradient(#fffbea, #ffe08a 22%, #ffe08a 76%, #e0ab35);
-  font-family: var(--title-font);
+  /* One tone behind the label; the light and the shade stay at the edges. */
+  background: linear-gradient(#ffe6a1, #f9d87f 22%, #f9d87f 76%, var(--gold));
   /* Four wide letters fit in one line from 320 px. */
   font-size: clamp(0.8125rem, 4vw, 1.125rem);
   font-weight: 600;
@@ -847,9 +707,5 @@ th {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-
-  button:active:enabled {
-    transform: none;
   }
 }

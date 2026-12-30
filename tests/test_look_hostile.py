@@ -74,17 +74,23 @@ def test_bell_label_lies_on_one_tone(example: Page) -> None:
 
 
 def test_glow_stays_behind_the_mascot(example: Page) -> None:
-    # The glow leaves the window for the layer of `main`. A z-index of the window
-    # would keep the glow above the mascot.
-    assert "z-index: -1;" in rule(example, "#card::after")
+    # The ring and the glow leave the card for the layer of `main`. A z-index of the
+    # card would keep them above the mascot.
+    assert "z-index: -1;" in rule(example, "#card::before,\n#card::after")
+    # A ring drawn by the card itself would cut the chin of the mascot.
+    assert rule(example, "#card.solved").strip() == "box-shadow: none;"
     assert "isolation: isolate;" in rule(example, "main")
     assert not re.search(r"z-index|isolation|transform|opacity|filter", rule(example, "#card"))
 
 
 def test_sky_reaches_the_end_of_the_page(example: Page) -> None:
     # A bottom margin of the last element would collapse through the body.
-    assert re.search(r"padding-bottom: 1\.5rem;", rule(example, "body"))
-    assert re.search(r"margin: 0 auto;", rule(example, "footer"))
+    assert re.search(r"min-height: 100vh;", rule(example, "body"))
+    assert re.search(r"margin: 0 auto;", rule(example, "main"))
+    assert re.search(r"padding: 0\.5rem 0\.75rem 2rem;", rule(example, "main"))
+    (body,) = (index for index, e in enumerate(example.elements) if e.tag == "body")
+    children = [e.tag for e in example.elements if e.parent == body and e.tag != "script"]
+    assert children[-1] == "main"
 
 
 def test_every_drawn_reference_has_its_symbol(example: Page) -> None:
@@ -124,7 +130,7 @@ def test_text_state_stays_available_to_assistive_technology(example: Page) -> No
 
 def test_decoration_takes_no_taps(example: Page) -> None:
     # These two boxes lie over the page or over the card.
-    for selector in (".snow", "#card::after"):
+    for selector in (".snow", "#card::before,\n#card::after"):
         assert re.search(r"pointer-events: none;", rule(example, selector))
 
 
@@ -198,7 +204,7 @@ def test_style_sheet_draws_the_face_of_the_state(example: Page) -> None:
 def test_style_sheet_hides_no_text(example: Page) -> None:
     # The fake page knows only the `hidden` attribute, so a rule could hide the step
     # or the result and no other test would fail.
-    for selector in ("#step", "#message", ".result", ".heading"):
+    for selector in ("#step", "#message", ".result", ".heading", ".progress", ".masthead", "h1"):
         assert not re.search(r"display: none|visibility|opacity|clip", rule(example, selector))
 
 
