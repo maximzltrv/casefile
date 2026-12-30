@@ -61,6 +61,8 @@ _MAX_SIGNATURE = 60
 _MAX_COUNTRY = 30
 _MAX_STYLE = 40
 _MAX_PASS_LINE = 30
+# ``templates/app.js`` adds a button with this text to the options.
+_OWN_VARIANT = "Свой вариант"
 _TRIP_YEARS = range(2026, 2101)
 
 # The answer of an envelope puzzle is the only one that keeps the final message
@@ -381,11 +383,20 @@ def _parse_trip(data: object, where: str) -> Trip:
         )
     return Trip(
         year=year,
-        countries=_strings(table, "countries", where, 2, 6, longest=_MAX_COUNTRY, different=True),
-        styles=_strings(table, "styles", where, 2, 6, longest=_MAX_STYLE, different=True),
+        countries=_options(table, "countries", where, _MAX_COUNTRY),
+        styles=_options(table, "styles", where, _MAX_STYLE),
         origin=_limited_text(table, "origin", where, _MAX_PASS_LINE),
         passengers=_strings(table, "passengers", where, 1, 2, longest=_MAX_PASS_LINE),
     )
+
+
+def _options(table: Mapping[str, object], key: str, where: str, longest: int) -> tuple[str, ...]:
+    options = _strings(table, key, where, 2, 6, longest=longest, different=True)
+    if any(" ".join(option.split()).lower() == _OWN_VARIANT.lower() for option in options):
+        raise QuestError(
+            f"{where}: '{key}' must not hold '{_OWN_VARIANT}': the page adds this button"
+        )
+    return options
 
 
 def _table(data: object, allowed: tuple[str, ...], where: str) -> Mapping[str, object]:

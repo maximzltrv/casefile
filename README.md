@@ -152,7 +152,8 @@ All keys of the table are required:
 
 - `year`: an integer from 2026 to 2100.
 - `countries`: 2 to 6 different strings, at most 30 characters long.
-- `styles`: 2 to 6 different strings, at most 40 characters long.
+- `styles`: 2 to 6 different strings, at most 40 characters long. Neither list can hold
+  "Свой вариант", because the page adds this button.
 - `origin`: the departure city on the passes, at most 30 characters long.
 - `passengers`: 1 or 2 names, at most 30 characters long.
 

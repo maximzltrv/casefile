@@ -1,6 +1,7 @@
 # ruff: noqa: RUF001 - Cyrillic test data
 import copy
 from collections.abc import Callable
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -215,6 +216,20 @@ def test_invalid_trip_value(key: str, values: tuple[object, ...], message: str) 
             parse_quest(with_final(trip=TRIP | {key: value}))
 
         assert str(caught.value) == f"final, trip: {message}"
+
+
+@pytest.mark.parametrize("key", ["countries", "styles"])
+@pytest.mark.parametrize("text", ["Свой вариант", " СВОЙ  вариант "])
+def test_option_must_not_repeat_the_button_for_an_own_variant(key: str, text: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(trip=TRIP | {key: ["Горы", text]}))
+
+    assert str(caught.value) == (
+        f"final, trip: '{key}' must not hold 'Свой вариант': the page adds this button"
+    )
+    script = (files("casefile") / "templates" / "app.js").read_text(encoding="utf-8")
+    assert '[...options, "Свой вариант"]' in script
+    assert parse_quest(with_final(trip=TRIP | {key: ["Горы", "Свой вариант тура"]}))
 
 
 @pytest.mark.parametrize("key", TRIP)
