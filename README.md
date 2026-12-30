@@ -182,7 +182,9 @@ store belongs to one build and one page address. When the player opens the new
 build at the same address, the page deletes the answers of the older builds. The
 "Начать заново" button deletes the answers of the current build and of any older
 one. The page stores the choice of a trip in the same place and by the same rules. A
-reload before the last question is answered returns to the first question.
+reload before the last question is answered returns to the first question. If the player
+changes a complete choice, the page keeps the old one until the new one is complete, and
+a reload shows the invitation with the old choice.
 If the browser blocks the storage, the progress lasts until the page closes.
 
 Every page on the same origin (scheme, host and port) can read the stored

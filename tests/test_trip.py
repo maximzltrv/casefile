@@ -342,10 +342,14 @@ def test_change_opens_the_questions_with_the_present_choice(run_app: RunApp, pag
     assert result["storage"] == saved(page, trip=choice)
 
 
-def test_reload_during_a_change_returns_to_the_first_question(run_app: RunApp, page: Page) -> None:
-    changing = drive(run_app, page, CHANGE, NEXT, storage=saved(page, trip=CHOICE))
+def test_reload_during_a_change_shows_the_old_choice(run_app: RunApp, page: Page) -> None:
+    actions = (CHANGE, ("click", "Перу"), NEXT, ("click", "Май"), NEXT)
+    changing = drive(run_app, page, *actions, storage=saved(page, trip=CHOICE))
+    assert changing["states"][-1]["title"] == QUESTIONS[2]
 
-    assert changing["storage"] == saved(page)
+    (reloaded,) = drive(run_app, page, storage=changing["storage"])["states"]
+
+    assert_result(reloaded, "Япония", "Июль 2031", "Пляж")
 
 
 def test_restart_erases_the_choice(run_app: RunApp, page: Page) -> None:
@@ -467,6 +471,16 @@ def test_passes_are_on_their_own_page(page: Page) -> None:
 
     assert re.search(r"^  #passes {\s*break-before: page;\s*}", paper, re.MULTILINE)
     assert re.search(r"^  \.pass {[^}]*break-inside: avoid;", paper, re.MULTILINE)
+
+
+def test_gap_between_the_buttons_under_the_card(page: Page) -> None:
+    style, _ = styles(page)
+    box = page.elements.index(page.find("div", **{"class": "keep-buttons"}))
+
+    buttons = [e.attrs["id"] for e in page.elements if e.parent == box]
+    assert buttons == ["print-button", "change-button"]
+    # 12 px, beside each other and one above the other.
+    assert re.search(r"^\.keep-buttons {[^}]*\bgap: 0\.75rem;", style, re.MULTILINE)
 
 
 def test_own_field_is_large_enough_for_touch(page: Page) -> None:

@@ -1045,9 +1045,8 @@ async function startQuest() {
     return button.disabled ? undefined : checkAnswer();
   });
   printButton.addEventListener("click", printInvitation);
-  // Until the new choice is complete, a reload returns to the first question.
+  // The store keeps the present choice until the new one is complete.
   changeButton.addEventListener("click", () => {
-    store?.save(solved);
     askTrip();
     stageTitle.focus();
   });
