@@ -1,6 +1,7 @@
 # ruff: noqa: RUF001 - Cyrillic test data
 import copy
 from collections.abc import Callable
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from casefile.model import (
     LogicWidget,
     MelodyWidget,
     OrderWidget,
+    Trip,
 )
 from support import EXAMPLE
 
@@ -48,6 +50,8 @@ def test_load_example() -> None:
     assert quest.final.label
     assert quest.final.signature
     assert quest.final.stamp == "star"
+    assert quest.final.trip
+    assert len(quest.final.trip.passengers) == 2
 
 
 def test_one_puzzle_is_enough() -> None:
@@ -88,7 +92,7 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q.update(final=SECRET), "final: a table is required"),
         (
             lambda q: q["final"].update(answer=SECRET),
-            "final: unknown key; allowed keys: title, text, label, signature, stamp",
+            "final: unknown key; allowed keys: title, text, label, signature, stamp, trip",
         ),
         (lambda q: q["final"].pop("title"), "final: 'title' must be a non-empty string"),
         (lambda q: q["final"].pop("text"), "final: 'text' must be a non-empty string"),
@@ -147,6 +151,131 @@ def test_invalid_optional_key_of_the_final_message(key: str, value: object, mess
         parse_quest(with_final(**{key: value}))
 
     assert str(caught.value) == f"final: {message}"
+
+
+# The trip.
+
+TRIP: dict[str, Any] = {
+    "year": 2027,
+    "countries": ["Перу", "Япония"],
+    "styles": ["Горы", "Пляж"],
+    "origin": "Снежинск",
+    "passengers": ["Лиса"],
+}
+
+
+def test_trip_keeps_its_values_as_written() -> None:
+    trip = parse_quest(with_final(trip=TRIP)).final.trip
+
+    assert trip == Trip(2027, ("Перу", "Япония"), ("Горы", "Пляж"), "Снежинск", ("Лиса",))
+    assert parse_quest(VALID).final.trip is None
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"year": 2026},
+        {"year": 2100},
+        {"countries": [str(n) * 30 for n in range(6)], "styles": [str(n) * 40 for n in range(6)]},
+        {"origin": "я" * 30, "passengers": ["я" * 30] * 2},
+    ],
+)
+def test_trip_at_its_limits(fields: dict[str, object]) -> None:
+    assert parse_quest(with_final(trip=TRIP | fields)).final.trip
+
+
+YEAR_RULE = "'year' must be an integer from 2026 to 2100"
+
+
+@pytest.mark.parametrize(
+    ("key", "values", "message"),
+    [
+        ("year", (2025, 2101, 2027.0, "2027", True, None, [2027]), YEAR_RULE),
+        *(
+            (
+                key,
+                (SECRET, [], [SECRET], [SECRET] * 2, [SECRET, f" {SECRET}"], [SECRET, 1],
+                 [SECRET, " "], [SECRET, "a" * (longest + 1)], list("абвгдеж")),
+                f"'{key}' must be a list of 2 to 6 different non-empty strings"
+                f" of at most {longest} characters",
+            )
+            for key, longest in (("countries", 30), ("styles", 40))
+        ),
+        ("origin", ("", " ", 1, [SECRET]), "'origin' must be a non-empty string"),
+        ("origin", (SECRET * 6 + "a",), "'origin' can hold at most 30 characters"),
+        (
+            "passengers",
+            (SECRET, [], [SECRET] * 3, [""], [1], [SECRET * 6 + "a"]),
+            "'passengers' must be a list of 1 to 2 non-empty strings of at most 30 characters",
+        ),
+    ],
+)  # fmt: skip
+def test_invalid_trip_value(key: str, values: tuple[object, ...], message: str) -> None:
+    for value in values:
+        with pytest.raises(QuestError) as caught:
+            parse_quest(with_final(trip=TRIP | {key: value}))
+
+        assert str(caught.value) == f"final, trip: {message}"
+
+
+@pytest.mark.parametrize("key", ["countries", "styles"])
+@pytest.mark.parametrize("text", ["Свой вариант", " СВОЙ  вариант "])
+def test_option_must_not_repeat_the_button_for_an_own_variant(key: str, text: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(trip=TRIP | {key: ["Горы", text]}))
+
+    assert str(caught.value) == (
+        f"final, trip: '{key}' must not hold 'Свой вариант': the page adds this button"
+    )
+    script = (files("casefile") / "templates" / "app.js").read_text(encoding="utf-8")
+    assert '[...options, "Свой вариант"]' in script
+    assert parse_quest(with_final(trip=TRIP | {key: ["Горы", "Свой вариант тура"]}))
+
+
+@pytest.mark.parametrize("key", TRIP)
+def test_every_trip_key_is_required(key: str) -> None:
+    with pytest.raises(QuestError, match=f"^final, trip: '{key}' must be "):
+        parse_quest(with_final(trip={k: v for k, v in TRIP.items() if k != key}))
+
+
+def test_intro_at_its_limits() -> None:
+    fields = {"intro_title": "я" * 40, "intro": "а\n\n" + "я" * 597}
+
+    trip = parse_quest(with_final(trip=TRIP | fields)).final.trip
+
+    assert trip
+    assert (trip.intro_title, trip.intro) == (fields["intro_title"], fields["intro"])
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"intro_title": SECRET}, "'intro_title' and 'intro' must be used together"),
+        ({"intro": SECRET}, "'intro_title' and 'intro' must be used together"),
+        *(
+            ({"intro_title": SECRET, "intro": SECRET} | {key: value}, f"'{key}' {rule}")
+            for key, limit in (("intro_title", 40), ("intro", 600))
+            for value, rule in (
+                *((bad, "must be a non-empty string") for bad in ("", " \n", 1, [SECRET])),
+                ("я" * (limit + 1), f"can hold at most {limit} characters"),
+            )
+        ),
+    ],
+)
+def test_invalid_intro(fields: dict[str, object], message: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(trip=TRIP | fields))
+
+    assert str(caught.value) == f"final, trip: {message}"
+
+
+def test_trip_must_be_a_table_of_known_keys() -> None:
+    with pytest.raises(QuestError, match=r"^final, trip: a table is required$"):
+        parse_quest(with_final(trip=[SECRET]))
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(trip=TRIP | {SECRET: 1}))
+    allowed = "year, countries, styles, origin, passengers, intro_title, intro"
+    assert str(caught.value) == f"final, trip: unknown key; allowed keys: {allowed}"
 
 
 # The envelope puzzle.

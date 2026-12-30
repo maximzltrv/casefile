@@ -120,6 +120,7 @@
 <h2 id="stage-title" tabindex="-1" aria-describedby="step"></h2>
 <div class="letter">
 <p id="stage-text"></p>
+<dl id="choice" hidden></dl>
 <p id="signature" hidden></p>
 </div>
 <div id="finale" aria-hidden="true" hidden>
@@ -169,8 +170,19 @@
 <p id="hint" hidden></p>
 <noscript><p>Для квеста нужен JavaScript.</p></noscript>
 </article>
+<section id="passes" aria-label="Сувенирные билеты" hidden></section>
+<div id="pass-drawing" aria-hidden="true" hidden>
+<svg class="pass-guest" viewBox="12 10 96 118" aria-hidden="true" focusable="false">
+<use href="#shiba-head" y="18" width="120" height="112"/>
+<use href="#face-happy" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="33" y="12" width="56" height="47"/>
+</svg>
+</div>
 <section id="keep" aria-label="Печать" hidden>
+<div class="keep-buttons">
 <button id="print-button" type="button">Сохранить PDF</button>
+<button id="change-button" type="button" hidden>Изменить выбор</button>
+</div>
 <p id="print-help" role="status">Окно печати не открылось? Сделайте снимок экрана или откройте ссылку в Safari или Chrome.</p>
 </section>
 <section id="restart" aria-label="Прогресс" hidden>

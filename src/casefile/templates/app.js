@@ -99,6 +99,33 @@ function countShifts(text) {
   return isRussian ? RUSSIAN_LETTERS.length : LATIN_LETTERS.length;
 }
 
+// Moves the letters of the key's alphabet by the key word: forward with the direction 1,
+// back with -1. The first letter of the key that belongs to an alphabet of the text
+// selects the alphabet. Without such a letter the text stays.
+function shiftByKey(text, key, direction) {
+  const word = Array.from(key.normalize("NFKC").toLowerCase().replace(/ё/g, "е"));
+  const known = [RUSSIAN_LETTERS, LATIN_LETTERS].filter((letters) =>
+    Array.from(text.toLowerCase()).some((char) => letters.includes(char)),
+  );
+  const first = word.find((char) => known.some((letters) => letters.includes(char)));
+  if (first === undefined) {
+    return text;
+  }
+  const alphabet = known.find((letters) => letters.includes(first));
+  const shifts = word.map((char) => alphabet.indexOf(char)).filter((index) => index >= 0);
+  const cases = [alphabet, alphabet.toUpperCase()];
+  let count = 0;
+  return Array.from(text, (char) => {
+    const letters = cases.find((candidate) => candidate.includes(char));
+    if (!letters) {
+      return char;
+    }
+    const shift = direction * shifts[count % shifts.length];
+    count += 1;
+    return letters[wrapIndex(letters.indexOf(char) + shift, letters.length)];
+  }).join("");
+}
+
 function lockAnswer(symbols, positions) {
   return positions.map((position) => symbols[position].name).join(" ");
 }
@@ -118,7 +145,94 @@ function moveItem(items, index, step) {
   return moved;
 }
 
-// Saved progress: the accepted answers in normalized form.
+// The trip after the last puzzle. The limits mirror casefile/loader.py.
+
+const MONTHS = [
+  "Январь",
+  "Февраль",
+  "Март",
+  "Апрель",
+  "Май",
+  "Июнь",
+  "Июль",
+  "Август",
+  "Сентябрь",
+  "Октябрь",
+  "Ноябрь",
+  "Декабрь",
+];
+const COUNTRY_LIMIT = 30;
+const STYLE_LIMIT = 40;
+const SEATS = ["1A", "1B"];
+
+// Returns the text that the page keeps for an own variant, or null if it is not usable.
+function cleanVariant(text, limit) {
+  if (typeof text !== "string") {
+    return null;
+  }
+  const cleaned = text.trim().replace(/\s+/g, " ");
+  return /[\p{L}\p{N}]/u.test(cleaned) && Array.from(cleaned).length <= limit ? cleaned : null;
+}
+
+function isTrip(trip) {
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+  const isList = (values) => Array.isArray(values) && values.length > 0 && values.every(isText);
+  return (
+    Number.isInteger(trip?.year) &&
+    isText(trip.origin) &&
+    [trip.countries, trip.styles, trip.passengers].every(isList) &&
+    trip.passengers.length <= SEATS.length &&
+    // The story screen is optional, but not one half of it.
+    [isText, (value) => value === undefined].some((isValid) =>
+      [trip.intro_title, trip.intro].every(isValid),
+    )
+  );
+}
+
+// Returns null if the stored value is not a choice that this page wrote.
+function parseChoice(value, trip) {
+  const { country, month, style } = value ?? {};
+  const isKnown = (text, options, limit) =>
+    options.includes(text) || (typeof text === "string" && cleanVariant(text, limit) === text);
+  const isValid =
+    isKnown(country, trip.countries, COUNTRY_LIMIT) &&
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= MONTHS.length &&
+    isKnown(style, trip.styles, STYLE_LIMIT);
+  return isValid ? { country, month, style } : null;
+}
+
+function formatMonth(month, year) {
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+function certificateFields(trip, choice) {
+  return [
+    ["Страна", choice.country],
+    ["Когда", formatMonth(choice.month, trip.year)],
+    ["Формат", choice.style],
+  ];
+}
+
+// The fields of one boarding pass: the large part and the stub.
+function passFields(trip, choice, index) {
+  return {
+    main: [
+      ["Пассажир", trip.passengers[index]],
+      ["Откуда", trip.origin],
+      ["Куда", choice.country],
+      ["Дата", `${formatMonth(choice.month, trip.year)}, дата открытая`],
+      ["Класс", choice.style],
+    ],
+    stub: [
+      ["Рейс", `НГ ${trip.year}`],
+      ["Место", SEATS[index]],
+    ],
+  };
+}
+
+// Saved progress: the accepted answers in normalized form and the choice of the trip.
 
 // All pages of an origin share one store, so the keys of this page start with its
 // path. A host serves the same page with and without the file name.
@@ -134,13 +248,15 @@ async function payloadDigest(payloadText) {
   return hex.join("");
 }
 
-// Returns no answers if the stored text is not something that this page wrote.
+// Returns no answers if the stored text is not something that this page wrote. The trip
+// stays unchecked: its options are inside the last stage.
 function parseProgress(text, limit) {
   let answers;
+  let trip;
   try {
-    answers = JSON.parse(text)?.answers;
+    ({ answers, trip } = JSON.parse(text) ?? {});
   } catch {
-    return [];
+    return { answers: [] };
   }
   const isValid =
     Array.isArray(answers) &&
@@ -148,7 +264,7 @@ function parseProgress(text, limit) {
     answers.every(
       (answer) => typeof answer === "string" && answer !== "" && normalizeAnswer(answer) === answer,
     );
-  return isValid ? answers : [];
+  return isValid ? { answers, trip } : { answers: [] };
 }
 
 // localStorage can be absent, blocked or full. The quest then continues from
@@ -181,7 +297,8 @@ function createProgressStore(prefix, digest) {
   return {
     removeOlderBuilds,
     load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
-    save: (answers) => attempt((storage) => storage.setItem(key, JSON.stringify({ answers }))),
+    save: (answers, trip) =>
+      attempt((storage) => storage.setItem(key, JSON.stringify({ answers, trip }))),
     clear: () => {
       attempt((storage) => storage.removeItem(key));
       removeOlderBuilds();
@@ -246,7 +363,35 @@ function createButton(attributes, text, onClick) {
 // the answer, it also returns readAnswer; that function returns null while the
 // answer is incomplete.
 
-function createCipherWidget({ ciphertext }) {
+// The widget is outside the answer form, so Enter in the field submits nothing.
+function createKeyedCipherWidget(ciphertext) {
+  const input = create("input", {
+    type: "text",
+    autocomplete: "off",
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "done",
+  });
+  const decoded = create("p", { class: "cipher-text decoded" }, ciphertext);
+  input.addEventListener("input", () => {
+    decoded.textContent = shiftByKey(ciphertext, input.value, -1);
+  });
+  return {
+    nodes: [
+      create("p", { class: "caption" }, "Шифр"),
+      create("p", { class: "cipher-text" }, ciphertext),
+      create("label", { class: "keyword" }, "Ключевое слово", input),
+      create("p", { class: "caption" }, "Расшифровка"),
+      decoded,
+    ],
+  };
+}
+
+function createCipherWidget({ ciphertext, keyed }) {
+  if (keyed) {
+    return createKeyedCipherWidget(ciphertext);
+  }
   const count = countShifts(ciphertext);
   const slider = create("input", {
     type: "range",
@@ -456,6 +601,143 @@ const WIDGETS = {
   envelope: createEnvelopeWidget,
 };
 
+// The questions about the trip. A draft holds the index of the pressed button; the index
+// after the last option is the own variant.
+
+function createDraft(trip, choice) {
+  const draftOf = (options, text) => {
+    const index = options.indexOf(text);
+    return index < 0 ? { index: options.length, own: text } : { index, own: "" };
+  };
+  return {
+    country: choice ? draftOf(trip.countries, choice.country) : { index: null, own: "" },
+    month: { index: choice ? choice.month - 1 : null },
+    style: choice ? draftOf(trip.styles, choice.style) : { index: null, own: "" },
+  };
+}
+
+function readVariant(options, limit, { index, own }) {
+  return index === options.length ? cleanVariant(own, limit) : (options[index] ?? null);
+}
+
+function createPicker(className, names, draft, onChange) {
+  const buttons = names.map((name, index) =>
+    createButton({}, name, () => {
+      draft.index = index;
+      show();
+      onChange();
+    }),
+  );
+  function show() {
+    buttons.forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(index === draft.index));
+    });
+  }
+  show();
+  return create(
+    "div",
+    { class: className, role: "group", "aria-labelledby": "stage-title" },
+    ...buttons,
+  );
+}
+
+function createVariantQuestion(options, limit, draft, { onChange, onEnter }) {
+  const input = create("input", {
+    type: "text",
+    maxlength: String(limit),
+    autocomplete: "off",
+    enterkeyhint: "next",
+  });
+  const field = create("label", { class: "own" }, `Свой вариант, до ${limit} символов`, input);
+  const isOwn = () => draft.index === options.length;
+  input.value = draft.own;
+  field.hidden = !isOwn();
+  input.addEventListener("input", () => {
+    draft.own = input.value;
+    onChange();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onEnter();
+    }
+  });
+  const picker = createPicker("options", [...options, "Свой вариант"], draft, () => {
+    field.hidden = !isOwn();
+    onChange();
+    if (isOwn()) {
+      input.focus();
+    }
+  });
+  return [picker, field];
+}
+
+function createMonthQuestion(year, draft, { onChange }) {
+  return [
+    create("p", { class: "year" }, String(year)),
+    createPicker("months", MONTHS, draft, onChange),
+  ];
+}
+
+// The questions in their order. `create` returns the nodes, and `read` returns null while
+// the question has no answer.
+const QUESTIONS = [
+  {
+    key: "country",
+    title: "Куда летим?",
+    text: "Выберите страну или впишите свою.",
+    create: (trip, draft, events) =>
+      createVariantQuestion(trip.countries, COUNTRY_LIMIT, draft, events),
+    read: (trip, draft) => readVariant(trip.countries, COUNTRY_LIMIT, draft),
+  },
+  {
+    key: "month",
+    title: "Когда?",
+    text: "Выберите месяц.",
+    create: (trip, draft, events) => createMonthQuestion(trip.year, draft, events),
+    read: (trip, { index }) => (index === null ? null : index + 1),
+  },
+  {
+    key: "style",
+    title: "Как отдыхаем?",
+    text: "Выберите формат или впишите свой.",
+    create: (trip, draft, events) => createVariantQuestion(trip.styles, STYLE_LIMIT, draft, events),
+    read: (trip, draft) => readVariant(trip.styles, STYLE_LIMIT, draft),
+  },
+];
+
+function createFields(fields) {
+  return fields.map(([name, value]) =>
+    create("div", {}, create("dt", {}, name), create("dd", {}, value)),
+  );
+}
+
+// The drawing comes from the template, like the envelope.
+function createPass({ main, stub }) {
+  const [drawing] = document.getElementById("pass-drawing").children;
+  return create(
+    "div",
+    { class: "pass" },
+    create("div", { class: "pass-head" }, create("p", {}, "Сиба Эйр"), drawing.cloneNode(true)),
+    create(
+      "div",
+      { class: "pass-body" },
+      create(
+        "div",
+        { class: "pass-main" },
+        create("dl", {}, ...createFields(main)),
+        create("p", { class: "note" }, "Сувенирный билет. Не является проездным документом."),
+      ),
+      create(
+        "div",
+        { class: "stub" },
+        create("dl", {}, ...createFields(stub)),
+        create("div", { class: "bars", "aria-hidden": "true" }),
+      ),
+    ),
+  );
+}
+
 // Page wiring.
 
 const SUCCESS_MILLISECONDS = 1200;
@@ -475,6 +757,7 @@ async function startQuest() {
   const finalLabel = document.getElementById("final-label");
   const stageTitle = document.getElementById("stage-title");
   const stageText = document.getElementById("stage-text");
+  const choiceList = document.getElementById("choice");
   const signature = document.getElementById("signature");
   const widgetBox = document.getElementById("widget");
   const form = document.getElementById("answer-form");
@@ -485,8 +768,10 @@ async function startQuest() {
   const result = document.getElementById("result");
   const hintButton = document.getElementById("hint-button");
   const hint = document.getElementById("hint");
+  const passes = document.getElementById("passes");
   const keep = document.getElementById("keep");
   const printButton = document.getElementById("print-button");
+  const changeButton = document.getElementById("change-button");
   const printHelp = document.getElementById("print-help");
   const restart = document.getElementById("restart");
   const restartButton = document.getElementById("restart-button");
@@ -499,6 +784,7 @@ async function startQuest() {
   let store = null;
   let solved = [];
   let readAnswer = null;
+  let askTrip = null;
   let tiltTimer;
 
   // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
@@ -556,8 +842,12 @@ async function startQuest() {
     restartButton.hidden = open;
   }
 
-  function showStage(content) {
+  // Without a valid choice of the trip the final message starts with the story screen, if
+  // the quest has one, and the questions.
+  function showStage(content, savedChoice) {
     const isFinal = content.kind === "final";
+    const trip = isFinal && isTrip(content.trip) ? content.trip : null;
+    const choice = trip && parseChoice(savedChoice, trip);
     const widget = content.widget
       ? WIDGETS[content.widget.kind](content.widget, playBell)
       : { nodes: [] };
@@ -589,6 +879,95 @@ async function startQuest() {
     toggleHint(false);
     restart.hidden = solved.length === 0;
     toggleRestart(false);
+
+    choiceList.replaceChildren(...(choice ? createFields(certificateFields(trip, choice)) : []));
+    choiceList.hidden = !choice;
+    const people = choice ? trip.passengers : [];
+    passes.replaceChildren(
+      ...people.map((_, index) => createPass(passFields(trip, choice, index))),
+    );
+    passes.hidden = !choice;
+    changeButton.hidden = !choice;
+    askTrip = trip && (() => showQuestion(content, trip, createDraft(trip, choice), 0));
+    if (trip && !choice) {
+      if (trip.intro === undefined) {
+        askTrip();
+      } else {
+        showIntro(content, trip, createDraft(trip, null));
+      }
+    }
+  }
+
+  // Shows a screen of the trip in the place of the final message.
+  function showTripScreen(stepText, title, text, ...nodes) {
+    card.className = "";
+    mascot.hidden = false;
+    finale.hidden = true;
+    step.textContent = stepText;
+    showLine(finalLabel);
+    stageTitle.textContent = title;
+    stageText.textContent = text;
+    showLine(signature);
+    choiceList.hidden = true;
+    passes.hidden = true;
+    keep.hidden = true;
+    widgetBox.replaceChildren(...nodes);
+  }
+
+  function showIntro(content, trip, draft) {
+    const next = createButton({ class: "next" }, "Дальше", () => {
+      showQuestion(content, trip, draft, 0);
+      stageTitle.focus();
+    });
+    showTripScreen("", trip.intro_title, trip.intro, create("div", { class: "steps" }, next));
+  }
+
+  // The last question brings the final message back.
+  function showQuestion(content, trip, draft, number) {
+    const question = QUESTIONS[number];
+    const isLast = number === QUESTIONS.length - 1;
+    const answer = draft[question.key];
+
+    function goTo(next) {
+      if (next < 0) {
+        showIntro(content, trip, draft);
+      } else {
+        showQuestion(content, trip, draft, next);
+      }
+      stageTitle.focus();
+    }
+
+    function goOn() {
+      if (question.read(trip, answer) === null) {
+        return;
+      }
+      if (!isLast) {
+        goTo(number + 1);
+        return;
+      }
+      const choice = Object.fromEntries(
+        QUESTIONS.map(({ key, read }) => [key, read(trip, draft[key])]),
+      );
+      store?.save(solved, choice);
+      showStage(content, choice);
+      stageTitle.focus();
+    }
+
+    const back = createButton({ class: "secondary" }, "Назад", () => goTo(number - 1));
+    const next = createButton({ class: "next" }, isLast ? "Оформить" : "Дальше", goOn);
+    function showNext() {
+      next.disabled = question.read(trip, answer) === null;
+    }
+
+    showNext();
+    const hasBack = number > 0 || trip.intro !== undefined;
+    showTripScreen(
+      `Вопрос ${number + 1} из ${QUESTIONS.length}`,
+      question.title,
+      question.text,
+      ...question.create(trip, answer, { onChange: showNext, onEnter: goOn }),
+      create("div", { class: "steps" }, ...(hasBack ? [back] : []), next),
+    );
   }
 
   // The browser makes the PDF. Some browsers inside messengers have no print function,
@@ -665,13 +1044,13 @@ async function startQuest() {
     }
   }
 
-  // Returns the first unsolved puzzle, or the final message.
+  // Returns the first unsolved puzzle, or the final message, and the stored trip.
   async function restoreProgress() {
     try {
       const digest = await payloadDigest(payloadText);
       store = createProgressStore(progressPrefix(location.pathname), digest);
       store.removeOlderBuilds();
-      const saved = store.load(payload.stages.length);
+      const { answers: saved, trip } = store.load(payload.stages.length);
       if (saved.length > 0) {
         showMessage("Восстанавливаем прогресс…");
       }
@@ -682,13 +1061,13 @@ async function startQuest() {
         const content = await decryptStage(payload, answers);
         if (content !== null) {
           solved = answers;
-          return content;
+          return [content, trip];
         }
       }
     } catch {
       // The browser cannot decrypt. The first check reports this to the player.
     }
-    return payload.first;
+    return [payload.first];
   }
 
   form.addEventListener("submit", (event) => {
@@ -696,6 +1075,11 @@ async function startQuest() {
     return button.disabled ? undefined : checkAnswer();
   });
   printButton.addEventListener("click", printInvitation);
+  // The store keeps the present choice until the new one is complete.
+  changeButton.addEventListener("click", () => {
+    askTrip();
+    stageTitle.focus();
+  });
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
@@ -718,7 +1102,7 @@ async function startQuest() {
   questTitle.textContent = payload.title;
   questTitle.className = Array.from(payload.title).length > LONG_TITLE ? "long" : "";
   setBusy(true);
-  showStage(await restoreProgress());
+  showStage(...(await restoreProgress()));
   // This also clears a busy state that a reload restored.
   setBusy(false);
 }

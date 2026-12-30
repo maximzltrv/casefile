@@ -226,6 +226,16 @@ function fullSnapshot() {
     finale: isVisible(byId("finale")),
     finalLabel: isVisible(byId("final-label")) ? byId("final-label").textContent : null,
     signature: isVisible(byId("signature")) ? byId("signature").textContent : null,
+    choice: isVisible(byId("choice")) ? fieldsIn(byId("choice")) : null,
+    passes: byId("passes").children.filter(isVisible).map(fieldsIn),
+    passText: isVisible(byId("passes")) ? byId("passes").textContent : null,
+    passTags: [...descendants(byId("passes"))].slice(1).map((node) => node.tag),
+    pressed: visible
+      .filter((node) => node.attributes["aria-pressed"] === "true")
+      .map(accessibleName),
+    keyword: keywordField()?.attributes ?? null,
+    own: visible.filter(isOwnField).map((node) => node.value),
+    ownLimits: visible.filter(isOwnField).map((node) => node.attributes.maxlength),
     stamps: byId("stamps").children.filter(isVisible).map((stamp) => stamp.id),
     printHelp: isVisible(byId("print-help")) ? byId("print-help").textContent : null,
     printHelpState: byId("print-help").className,
@@ -241,6 +251,56 @@ function fullSnapshot() {
       .filter((child) => typeof child === "string"),
     widgetTags: inWidget.slice(1).map((node) => node.tag),
   };
+}
+
+const isOwnField = (node) => node.tag === "input" && "maxlength" in node.attributes;
+
+// The names and the values of the description lists in the node.
+function fieldsIn(node) {
+  const inside = [...descendants(node)];
+  const texts = (tag) => inside.filter((child) => child.tag === tag).map((c) => c.textContent);
+  const values = texts("dd");
+  return texts("dt").map((name, index) => [name, values[index]]);
+}
+
+function ownField() {
+  const [field] = [...descendants(byId("widget"))].filter((n) => isOwnField(n) && isVisible(n));
+  return field;
+}
+
+function typeOwn(text) {
+  ownField().value = text;
+  ownField().listeners.input();
+}
+
+// The field for the key word of a cipher.
+function keywordField() {
+  const [field] = [...descendants(byId("widget"))].filter(
+    (node) => node.tag === "input" && node.parent.className === "keyword",
+  );
+  return field;
+}
+
+function typeKeyword(text) {
+  keywordField().value = text;
+  keywordField().listeners.input();
+}
+
+// As in a browser, Enter submits the form around the field.
+function enterKeyword() {
+  const field = keywordField();
+  let prevented = false;
+  field.listeners.keydown?.({ key: "Enter", preventDefault: () => (prevented = true) });
+  const inForm = [...descendants(byId("answer-form"))].includes(field) || "form" in field.attributes;
+  return inForm && !prevented ? submitForm() : undefined;
+}
+
+function pressKey(key) {
+  let prevented = false;
+  ownField().listeners.keydown({ key, preventDefault: () => (prevented = true) });
+  if (prevented !== (key === "Enter")) {
+    throw new Error(`unexpected handling of the key ${key}`);
+  }
 }
 
 function submitForm() {
@@ -430,6 +490,12 @@ const commands = {
     return texts.map(([text, shift]) => [shiftLetters(text, shift), countShifts(text)]);
   },
 
+  // Calls functions of the page by name. Each call is [NAME, ...ARGUMENTS].
+  call({ script, calls }) {
+    vm.runInThisContext(script);
+    return calls.map(([name, ...args]) => vm.runInThisContext(name)(...args) ?? null);
+  },
+
   async decrypt({ script, payload, attempts }) {
     vm.runInThisContext(script);
     const results = [];
@@ -458,7 +524,9 @@ const commands = {
   },
 
   // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME],
-  // ["slide", VALUE], ["focus", ID], ["wait"] (the pending timers fire) or
+  // ["slide", VALUE], ["focus", ID], ["own", TEXT] and ["key", KEY] (the field for an own
+  // variant), ["keyword", TEXT] and ["enter-keyword"] (the key field of a cipher),
+  // ["wait"] (the pending timers fire) or
   // ["store", JSON] (another tab adds these items to the storage). Returns the state after the start and after each action.
   // A click on the submit button submits the form. If `clickWhileChecking` is set,
   // the player clicks that button during each decryption.
@@ -486,7 +554,9 @@ const commands = {
       } else if (action === "store") {
         Object.entries(JSON.parse(argument)).forEach(([key, value]) => page.items.set(key, value));
       } else {
-        await { submit: submitForm, click, slide }[action](argument);
+        const others = { own: typeOwn, key: pressKey, keyword: typeKeyword };
+        others["enter-keyword"] = enterKeyword;
+        await { submit: submitForm, click, slide, ...others }[action](argument);
       }
       states.push(fullSnapshot());
     }

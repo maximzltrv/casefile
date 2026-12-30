@@ -73,7 +73,8 @@ def test_page_has_only_its_own_buttons(example: Page) -> None:
     buttons = [e.attrs["id"] for e in example.elements if e.tag == "button"]
 
     assert buttons == [
-        "submit", "hint-button", "print-button", "restart-button", "restart-yes", "restart-no",
+        "submit", "hint-button", "print-button", "change-button",
+        "restart-button", "restart-yes", "restart-no",
     ]  # fmt: skip
 
 
@@ -93,7 +94,7 @@ def test_ids_are_unique(example: Page) -> None:
 
 def test_example_page_stays_small(html: str) -> None:
     # The iteration count has more digits in a real build; that is all.
-    assert len(html.encode()) < 80 * 1024
+    assert len(html.encode()) < 90 * 1024
 
 
 # The heading above the card.

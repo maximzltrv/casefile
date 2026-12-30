@@ -1,4 +1,4 @@
-from casefile.model import EnvelopeWidget, FinalMessage
+from casefile.model import EnvelopeWidget, FinalMessage, Trip
 from support import QUEST
 
 
@@ -14,3 +14,5 @@ def test_repr_of_the_final_message_holds_no_optional_key() -> None:
 
     assert not any(text in repr(final) for text in ("Метка", "Подпись", "heart", "="))
     assert "=" not in repr(EnvelopeWidget())
+    trip = Trip(2027, ("Перу", "Япония"), ("Горы", "Пляж"), "Снежинск", ("Лиса",))
+    assert not any(text in repr(trip) for text in ("2027", "Перу", "Горы", "Снежинск", "="))
