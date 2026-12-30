@@ -99,6 +99,33 @@ function countShifts(text) {
   return isRussian ? RUSSIAN_LETTERS.length : LATIN_LETTERS.length;
 }
 
+// Moves the letters of the key's alphabet by the key word: forward with the direction 1,
+// back with -1. The first letter of the key that belongs to an alphabet of the text
+// selects the alphabet. Without such a letter the text stays.
+function shiftByKey(text, key, direction) {
+  const word = Array.from(key.normalize("NFKC").toLowerCase().replace(/ё/g, "е"));
+  const known = [RUSSIAN_LETTERS, LATIN_LETTERS].filter((letters) =>
+    Array.from(text.toLowerCase()).some((char) => letters.includes(char)),
+  );
+  const first = word.find((char) => known.some((letters) => letters.includes(char)));
+  if (first === undefined) {
+    return text;
+  }
+  const alphabet = known.find((letters) => letters.includes(first));
+  const shifts = word.map((char) => alphabet.indexOf(char)).filter((index) => index >= 0);
+  const cases = [alphabet, alphabet.toUpperCase()];
+  let count = 0;
+  return Array.from(text, (char) => {
+    const letters = cases.find((candidate) => candidate.includes(char));
+    if (!letters) {
+      return char;
+    }
+    const shift = direction * shifts[count % shifts.length];
+    count += 1;
+    return letters[wrapIndex(letters.indexOf(char) + shift, letters.length)];
+  }).join("");
+}
+
 function lockAnswer(symbols, positions) {
   return positions.map((position) => symbols[position].name).join(" ");
 }
@@ -332,7 +359,35 @@ function createButton(attributes, text, onClick) {
 // the answer, it also returns readAnswer; that function returns null while the
 // answer is incomplete.
 
-function createCipherWidget({ ciphertext }) {
+// The widget is outside the answer form, so Enter in the field submits nothing.
+function createKeyedCipherWidget(ciphertext) {
+  const input = create("input", {
+    type: "text",
+    autocomplete: "off",
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "done",
+  });
+  const decoded = create("p", { class: "cipher-text decoded" }, ciphertext);
+  input.addEventListener("input", () => {
+    decoded.textContent = shiftByKey(ciphertext, input.value, -1);
+  });
+  return {
+    nodes: [
+      create("p", { class: "caption" }, "Шифр"),
+      create("p", { class: "cipher-text" }, ciphertext),
+      create("label", { class: "keyword" }, "Ключевое слово", input),
+      create("p", { class: "caption" }, "Расшифровка"),
+      decoded,
+    ],
+  };
+}
+
+function createCipherWidget({ ciphertext, keyed }) {
+  if (keyed) {
+    return createKeyedCipherWidget(ciphertext);
+  }
   const count = countShifts(ciphertext);
   const slider = create("input", {
     type: "range",

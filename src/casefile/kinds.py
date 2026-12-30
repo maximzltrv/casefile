@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001 - Cyrillic alphabet and note names
-"""Letter shift, note names and shuffling behind the puzzle kinds.
+"""Letter shifts, note names and shuffling behind the puzzle kinds.
 
 ``templates/app.js`` holds the browser side: the same alphabets and the same
 note names. Change both files together.
@@ -7,6 +7,7 @@ note names. Change both files together.
 
 import secrets
 from collections.abc import Sequence
+from itertools import cycle
 from string import ascii_lowercase
 
 RUSSIAN_LETTERS = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
@@ -32,6 +33,25 @@ def shift_letters(text: str, shift: int) -> str:
         shifted = alphabet[offset:] + alphabet[:offset]
         table |= str.maketrans(alphabet + alphabet.upper(), shifted + shifted.upper())
     return text.translate(table)
+
+
+def shift_by_key(text: str, key: str) -> str:
+    """Encrypt the letters of the key's alphabet with a key word (Vigenere).
+
+    Each of them moves forward by the alphabet index of the next key letter and
+    keeps its case. Every other character stays and takes no key letter. The key
+    holds letters of one alphabet, in either case.
+    """
+    alphabet = RUSSIAN_LETTERS if holds_letters(key, RUSSIAN_LETTERS) else LATIN_LETTERS
+    shifts = cycle([alphabet.index(letter) for letter in key.lower()])
+
+    def move(char: str) -> str:
+        for letters in (alphabet, alphabet.upper()):
+            if char in letters:
+                return letters[(letters.index(char) + next(shifts)) % len(letters)]
+        return char
+
+    return "".join(map(move, text))
 
 
 def shuffle_items(items: Sequence[str]) -> tuple[tuple[str, ...], str]:
