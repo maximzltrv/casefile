@@ -160,7 +160,17 @@ def with_envelope(**keys: object) -> dict[str, Any]:
     return VALID | {"puzzle": [VALID["puzzle"][0], envelope]}
 
 
-@pytest.mark.parametrize("answer", [PHRASE, "  Ёлка  ABC 123 дом2 ещё "])
+@pytest.mark.parametrize(
+    "answer",
+    [
+        PHRASE,
+        "  Ёлка  якорь 123 дом2 ещё ",
+        "anchor Marmalade ravine telescope",
+        "anchor 123 ravine cat2",
+        # Digits belong to no script.
+        "123 456 789 1011",
+    ],
+)
 def test_envelope(answer: str) -> None:
     puzzle = parse_quest(with_envelope(answer=answer, hint=SECRET)).puzzles[1]
 
@@ -191,6 +201,19 @@ def test_envelope_can_be_the_only_puzzle() -> None:
         *(
             (answer, "'answer' for kind 'envelope' must not repeat a word")
             for answer in ("кот якорь кот овраг", "Ёлка якорь елка овраг", "кот лес дом сад КОТ")
+        ),
+        *(
+            (
+                answer,
+                "all words of 'answer' for kind 'envelope' must use one script, Latin or Cyrillic",
+            )
+            for answer in (
+                "якорь мармелад овраг cat",
+                # The last word is Latin and looks like a Cyrillic one.
+                "якорь мармелад овраг poca",
+                "anchor ravine telescope ёлка",
+                "якорь 123 456 cat",
+            )
         ),
         ("кто-то якорь мармелад овраг", ANSWER_RULE),
         (1, "'answer' must be a non-empty string"),

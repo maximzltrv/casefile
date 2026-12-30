@@ -305,6 +305,12 @@ def _check_envelope_answer(answer: str, where: str) -> None:
         )
     if len(set(words)) < len(words):
         raise QuestError(f"{where}: 'answer' for kind 'envelope' must not repeat a word")
+    # On paper a Latin word can look like a Cyrillic one. Digits belong to no script.
+    if _LATIN.search(answer) and _CYRILLIC.search(answer):
+        raise QuestError(
+            f"{where}: all words of 'answer' for kind 'envelope' must use one script,"
+            " Latin or Cyrillic"
+        )
 
 
 def _parse_final(data: object) -> FinalMessage:
