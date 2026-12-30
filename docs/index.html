@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NXmz9DRGN7H0h2eLxZQ2YTpiNgE0Yjv+at2JBgAz1eA='; style-src 'sha256-E/Ejty5N1XIbYSH65aVl7bUUCcTf3I+uZfmnkD2smZs='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1733">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Квест</title>
+<link rel="icon" href="data:,">
+<style>/* Night sky, paper card, gold accents, shiba inu drawings. System fonts, gradients
+   and inline drawings only: the page must not request any file. */
+
+:root {
+  /* Without `only` a forced dark theme repaints the drawings and the bells. */
+  color-scheme: only light;
+  --night: #0b1733;
+  --gold: #f4c95d;
+  --paper: #fbf4e4;
+  --ink: #2a2118;
+  --muted: #6b5a45;
+  --line: #8f7a5c;
+  --green: #1d5a3c;
+  --red: #a3211c;
+}
+
+html {
+  background: var(--night);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(var(--night), #1c3564);
+  color: #eef3ff;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Two layers of dots. Only transform changes, so a phone does not repaint. */
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow::before,
+.snow::after {
+  content: "";
+  position: absolute;
+  inset: -240px 0 0;
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 2px, transparent 3px),
+    radial-gradient(circle at 130px 90px, #fff 1.5px, transparent 2.5px),
+    radial-gradient(circle at 80px 170px, #fff 2.5px, transparent 3.5px),
+    radial-gradient(circle at 200px 210px, #fff 1.5px, transparent 2.5px);
+  background-size: 240px 240px;
+  opacity: 0.7;
+  animation: snowfall 14s linear infinite;
+}
+
+.snow::after {
+  background-position: 110px 60px;
+  opacity: 0.35;
+  animation-duration: 24s;
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(240px);
+  }
+}
+
+.garland {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.garland path {
+  fill: none;
+  stroke: #3f6b4f;
+  stroke-width: 1.5;
+}
+
+.lamps {
+  fill: var(--gold);
+  animation: twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.lamps-red {
+  fill: #ff6b5e;
+  animation-delay: -0.6s;
+}
+
+.lamps-green {
+  fill: #5fd38d;
+  animation-delay: -1.2s;
+}
+
+.lamps-blue {
+  fill: #7db7ff;
+  animation-delay: -1.8s;
+}
+
+@keyframes twinkle {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* A stacking context of its own keeps the glow of the card above the sky. The space
+   at the end is padding: a margin would show the plain background of the page. */
+main {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.75rem 2rem;
+}
+
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.25;
+}
+
+/* The quest name and the mascot side by side. If the longest word of the name does not
+   fit beside the mascot, the mascot moves to its own line. */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+h1 {
+  flex: 1 1 10rem;
+  max-width: 100%;
+  margin: 0.5rem 0 1rem;
+  color: var(--gold);
+  font-size: 1.625rem;
+  /* Unlike `anywhere`, this keeps the longest word in the minimum width. */
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+/* The mascot looks over the top edge of the card: its head is behind the card
+   and its paws are in front of it. */
+#mascot {
+  position: relative;
+  align-self: flex-end;
+  width: 5.75rem;
+  /* The magnifying glass takes the space on the right. */
+  margin: 0 1.375rem -0.75rem auto;
+  line-height: 0;
+}
+
+#mascot svg {
+  display: block;
+  width: 100%;
+}
+
+.mascot-head {
+  transform-origin: 50% 85%;
+}
+
+#mascot .mascot-paws {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  /* The magnifying glass is outside the view box. */
+  overflow: visible;
+}
+
+.face-happy,
+.face-puzzled,
+.happy .face-calm,
+.puzzled .face-calm {
+  display: none;
+}
+
+.happy .face-happy,
+.puzzled .face-puzzled {
+  display: inline;
+}
+
+/* The script ends these states: after 1.2 s and after 1 s. */
+.happy .mascot-head {
+  animation: hop 0.4s ease-out 3;
+}
+
+.puzzled .mascot-head {
+  animation: tilt 1s ease-in-out;
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-8%);
+  }
+}
+
+@keyframes tilt {
+  25%,
+  75% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* No z-index here: the glow must reach the layer below the mascot. */
+#card {
+  position: relative;
+  padding: 1.25rem 1rem;
+  border-top: 4px solid var(--gold);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
+  color: var(--ink);
+}
+
+#card.solved {
+  box-shadow: none;
+}
+
+/* The ring and the glow of the success state. They lie behind the mascot, the card and
+   the restart button. */
+#card::before,
+#card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px 0 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#card::before {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+
+/* This shadow fades in. An animation of the shadow itself repaints. */
+#card::after {
+  box-shadow: 0 0 2.5rem 0.75rem var(--gold);
+}
+
+#card.solved::before {
+  opacity: 1;
+}
+
+#card.solved::after {
+  animation: glow 1.2s ease-out;
+}
+
+@keyframes glow {
+  40% {
+    opacity: 1;
+  }
+}
+
+/* The step text and one paw per puzzle. Many paws move to their own line. */
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.25rem;
+}
+
+#step {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* The final message has no step: only the paws stay. */
+#step:empty {
+  display: none;
+}
+
+#paws {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem;
+}
+
+.paw {
+  width: 1.125rem;
+  height: 1.125rem;
+  overflow: visible;
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.paw.filled {
+  fill: #c4561d;
+  stroke: #6b3013;
+  animation: stamp 0.4s ease-out;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* The title and, on the final message, the large drawing. With large text the
+   drawing moves to its own line. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+  /* The progress above the title comes into view with the title. */
+  scroll-margin-top: 4rem;
+}
+
+h2:focus {
+  outline: none;
+}
+
+#finale {
+  flex: none;
+  width: 7.5rem;
+  margin: 0 auto 0.5rem;
+}
+
+#finale svg {
+  display: block;
+  width: 100%;
+}
+
+#stage-text {
+  margin: 0 0 1rem;
+  white-space: pre-wrap;
+}
+
+#widget:not(:empty) {
+  margin-bottom: 1rem;
+}
+
+label,
+input,
+button {
+  box-sizing: border-box;
+  font: inherit;
+}
+
+label,
+#answer,
+#submit {
+  display: block;
+  width: 100%;
+}
+
+button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  /* No zoom on a double tap. */
+  touch-action: manipulation;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #2f6fd6;
+  outline-offset: 2px;
+}
+
+#answer {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+#submit {
+  margin-top: 0.75rem;
+  /* No side padding: with large text the label needs the whole width. */
+  padding: 0.625rem 0;
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+.secondary {
+  padding: 0.25rem 1rem;
+  background: transparent;
+}
+
+/* The row has room for the face and for two lines from the start, so a result moves
+   nothing. `2lh` follows the line height of the text; the length before it is the same
+   two lines for a browser without the `lh` unit. */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.375rem;
+  min-height: 2lh;
+  margin: 0.25rem 0;
+}
+
+/* With large text the face shrinks before a word of the result breaks. */
+#message {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+#reaction {
+  flex: 0 1 2.25rem;
+  min-width: 0;
+  visibility: hidden;
+}
+
+#reaction.happy,
+#reaction.puzzled {
+  visibility: visible;
+}
+
+#reaction svg {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  /* The tilted head leaves the view box. */
+  overflow: visible;
+}
+
+#message.wrong {
+  color: var(--red);
+  font-weight: 600;
+}
+
+#message.right {
+  color: var(--green);
+  font-weight: 600;
+}
+
+#hint {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-left: 4px solid var(--gold);
+  background: #f3e6c8;
+  white-space: pre-wrap;
+}
+
+#restart {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+#restart button {
+  padding: 0.25rem 1rem;
+  border-color: #9db4dd;
+  background: var(--night);
+  color: #eef3ff;
+}
+
+/* The margins keep 12 px between the buttons, also when they wrap. */
+#restart-confirm button {
+  margin: 0.375rem;
+}
+
+#restart #restart-yes {
+  border-color: #ffb4ab;
+  background: var(--red);
+  color: #fff;
+  font-weight: 600;
+}
+
+#restart :focus-visible {
+  outline-color: var(--gold);
+}
+
+.caption,
+.note {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Cipher */
+
+.cipher-text {
+  margin: 0;
+  padding: 0.625rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+.decoded {
+  border-style: solid;
+}
+
+/* With large text the slider moves to its own line. */
+.shift {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.shift input {
+  flex: 1 1 6rem;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.shift-value {
+  display: block;
+  text-align: center;
+}
+
+/* Logic: a wide grid scrolls in its box, not with the page. The row names stay in
+   view; in a wide grid their column has the minimum width. */
+
+.clues {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.clues li {
+  white-space: pre-wrap;
+}
+
+.grid-box {
+  overflow-x: auto;
+  scroll-padding-left: 3.5rem;
+}
+
+/* Collapsed borders do not move with a sticky cell, so each cell draws its own
+   right and bottom border. */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+th,
+td {
+  padding: 0.125rem;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  text-align: center;
+}
+
+tr:first-child > * {
+  border-top-width: 1px;
+}
+
+tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-left-width: 1px;
+  background: var(--paper);
+}
+
+th {
+  min-width: 3.5rem;
+  box-sizing: border-box;
+  padding: 0.25rem;
+  hyphens: auto;
+}
+
+.mark {
+  display: block;
+  width: 100%;
+  border: 0;
+  font-size: 1.25rem;
+}
+
+.mark-1 {
+  color: var(--red);
+}
+
+.mark-2 {
+  background: #dcefe0;
+  color: var(--green);
+}
+
+/* Lock */
+
+.lock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 0.5rem;
+}
+
+.dial {
+  position: relative;
+  min-width: 3.5rem;
+  max-width: 100%;
+}
+
+.dial button {
+  display: block;
+  width: 100%;
+}
+
+.glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  overflow: hidden;
+  font-size: 2rem;
+  line-height: 1;
+  overflow-wrap: normal;
+}
+
+/* Melody */
+
+/* Four bells in a row, or fewer with large text: five times 20% and the gaps never
+   fit. */
+.bells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(2.75rem, 20%), 1fr));
+  gap: 0.5rem;
+}
+
+.bell {
+  min-height: 4rem;
+  padding: 0.25rem 0.125rem;
+  border-color: #a97b16;
+  border-radius: 2rem 2rem 0.5rem 0.5rem;
+  /* One tone behind the label; the light and the shade stay at the edges. */
+  background: linear-gradient(#ffe6a1, #f9d87f 22%, #f9d87f 76%, var(--gold));
+  /* Four wide letters fit in one line from 320 px. */
+  font-size: clamp(0.8125rem, 4vw, 1.125rem);
+  font-weight: 600;
+  overflow-wrap: normal;
+}
+
+.bell:active {
+  background: #fff3cf;
+}
+
+/* Order */
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+
+.order li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid #dccfb4;
+  counter-increment: place;
+}
+
+.order li::before {
+  content: counter(place) ".";
+}
+
+.item {
+  flex: 1 1 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<svg class="drawings" aria-hidden="true" focusable="false" hidden>
+<symbol id="paw" viewBox="0 0 24 24"><path d="M12 11.5c3.6 0 6.8 3.7 6.8 6.8 0 2.4-1.8 3.4-3.6 3.2-1.3-.2-2-.6-3.2-.6s-1.9.4-3.2.6c-1.8.2-3.6-.8-3.6-3.2 0-3.1 3.2-6.8 6.8-6.8Z"/><ellipse cx="4" cy="11" rx="2.2" ry="3"/><ellipse cx="9" cy="5.6" rx="2.3" ry="3.3"/><ellipse cx="15" cy="5.6" rx="2.3" ry="3.3"/><ellipse cx="20" cy="11" rx="2.2" ry="3"/></symbol>
+<symbol id="shiba-head" viewBox="0 0 120 112">
+<g stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#e2763a" d="M23 62L20 22Q20 15 27 18L54 38Z"/>
+<path fill="#e2763a" d="M97 62L100 22Q100 15 93 18L66 38Z"/>
+<path fill="#e2763a" d="M60 34C82 34 98 46 101 64C107 72 105 82 98 88C90 101 76 108 60 108C44 108 30 101 22 88C15 82 13 72 19 64C22 46 38 34 60 34Z"/>
+</g>
+<path fill="#fbe3c0" d="M28 48L26.5 27L43 39Z"/>
+<path fill="#fbe3c0" d="M92 48L93.5 27L77 39Z"/>
+<path fill="#fff3dc" d="M19 76C25 66 38 68 47 78C49 69 53 63 60 63C67 63 71 69 73 78C82 68 95 66 101 76C103 80 100 84 97 87C89 99 76 106.5 60 106.5C44 106.5 31 99 23 87C20 84 17 80 19 76Z"/>
+<path fill="#1f1512" d="M53.5 77Q60 73.5 66.5 77Q66 83 60 85Q54 83 53.5 77Z"/>
+</symbol>
+<symbol id="face-calm" viewBox="0 0 120 112">
+<ellipse cx="42" cy="56" rx="5" ry="3.2" fill="#fff3dc"/><ellipse cx="78" cy="56" rx="5" ry="3.2" fill="#fff3dc"/>
+<ellipse cx="42" cy="67.5" rx="5.4" ry="6" fill="#1f1512"/><ellipse cx="78" cy="67.5" rx="5.4" ry="6" fill="#1f1512"/>
+<circle cx="44" cy="65" r="2" fill="#fff"/><circle cx="80" cy="65" r="2" fill="#fff"/>
+<path fill="none" stroke="#1f1512" stroke-width="2.4" stroke-linecap="round" d="M60 85V89Q55 95 49 91M60 89Q65 95 71 91"/>
+</symbol>
+<symbol id="face-happy" viewBox="0 0 120 112">
+<ellipse cx="42" cy="54" rx="5" ry="3.2" fill="#fff3dc"/><ellipse cx="78" cy="54" rx="5" ry="3.2" fill="#fff3dc"/>
+<path fill="none" stroke="#1f1512" stroke-width="3.4" stroke-linecap="round" d="M34 69Q41 59 48 68M86 69Q79 59 72 68"/>
+<path fill="#7d1f1a" stroke="#1f1512" stroke-width="2" stroke-linejoin="round" d="M47 88Q60 93 73 88Q71 103 60 103Q49 103 47 88Z"/>
+<path fill="#f48a8a" d="M53 98Q60 91.5 67 98Q65 102 60 102Q55 102 53 98Z"/>
+<ellipse cx="31" cy="80" rx="5" ry="3" fill="#f6b08e"/><ellipse cx="89" cy="80" rx="5" ry="3" fill="#f6b08e"/>
+</symbol>
+<symbol id="face-puzzled" viewBox="0 0 120 112">
+<ellipse cx="42" cy="58" rx="5" ry="3" fill="#fff3dc"/><ellipse cx="79" cy="49" rx="5" ry="3.2" fill="#fff3dc"/>
+<path fill="#1f1512" d="M34 69Q41 63 49 70Q41 73 34 69Z"/><ellipse cx="78" cy="65.5" rx="6" ry="6.5" fill="#1f1512"/>
+<circle cx="42.5" cy="68" r="1.3" fill="#fff"/><circle cx="80" cy="63" r="2" fill="#fff"/>
+<ellipse cx="62" cy="94" rx="4" ry="4.5" fill="#7d1f1a" stroke="#1f1512" stroke-width="2"/>
+</symbol>
+<symbol id="santa-hat" viewBox="0 0 60 50">
+<path fill="#c9202c" stroke="#7c1018" stroke-width="2" stroke-linejoin="round" d="M9 38C10 18 22 5 37 7C46 8 51 14 52 21C46 18 43 19 42 22C44 28 47 33 48 38Z"/>
+<circle cx="52" cy="23" r="6" fill="#fff" stroke="#b9c4d8" stroke-width="1.5"/>
+<rect x="3" y="34" width="51" height="12" rx="6" fill="#fff" stroke="#b9c4d8" stroke-width="1.5"/>
+</symbol>
+<symbol id="shiba-body" viewBox="0 0 150 120">
+<g stroke="#6b3013" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+<circle cx="121" cy="48" r="23" fill="#e2763a"/>
+<path fill="none" stroke="#fff3dc" stroke-width="8" d="M107 57A15 15 0 1 1 127 59"/>
+<path fill="none" d="M113 55A9 9 0 1 1 124 54"/>
+<path fill="#e2763a" d="M40 8C30 40 27 80 32 114H112C124 96 118 66 104 48C98 34 94 20 90 8Z"/>
+<path fill="#e2763a" d="M112 114C122 90 108 70 90 74C78 80 76 100 80 114Z"/>
+<path fill="#fff3dc" d="M44 8C38 34 44 66 65 78C86 66 90 34 84 8Z"/>
+<path fill="#e2763a" d="M42 62C40 80 40 98 40 108H60V74ZM88 62C90 80 90 98 90 108H70V74Z"/>
+<path fill="#fff3dc" d="M36 117Q34 103 50 103Q63 103 62 117ZM68 117Q67 103 80 103Q96 103 94 117Z"/>
+</g>
+<path fill="none" stroke="#6b3013" stroke-width="2" stroke-linecap="round" d="M45 111V116M53 111V116M77 111V116M85 111V116"/>
+</symbol>
+</svg>
+<div class="snow" aria-hidden="true"></div>
+<svg class="garland" viewBox="0 0 400 24" aria-hidden="true" focusable="false">
+<path d="M0 6 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0 q25 22 50 0"/>
+<g class="lamps lamps-gold"><circle cx="12.5" cy="18" r="4"/><circle cx="112.5" cy="18" r="4"/><circle cx="212.5" cy="18" r="4"/><circle cx="312.5" cy="18" r="4"/></g>
+<g class="lamps lamps-red"><circle cx="37.5" cy="18" r="4"/><circle cx="137.5" cy="18" r="4"/><circle cx="237.5" cy="18" r="4"/><circle cx="337.5" cy="18" r="4"/></g>
+<g class="lamps lamps-green"><circle cx="62.5" cy="18" r="4"/><circle cx="162.5" cy="18" r="4"/><circle cx="262.5" cy="18" r="4"/><circle cx="362.5" cy="18" r="4"/></g>
+<g class="lamps lamps-blue"><circle cx="87.5" cy="18" r="4"/><circle cx="187.5" cy="18" r="4"/><circle cx="287.5" cy="18" r="4"/><circle cx="387.5" cy="18" r="4"/></g>
+</svg>
+<main>
+<header class="masthead">
+<h1 id="quest-title"></h1>
+<div id="mascot" aria-hidden="true">
+<svg class="mascot-head" viewBox="0 0 120 137" aria-hidden="true" focusable="false">
+<use href="#shiba-head" y="18" width="120" height="112"/>
+<use class="face-calm" href="#face-calm" y="18" width="120" height="112"/>
+<use class="face-happy" href="#face-happy" y="18" width="120" height="112"/>
+<use class="face-puzzled" href="#face-puzzled" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="33" y="12" width="56" height="47"/>
+</svg>
+<svg class="mascot-paws" viewBox="0 0 120 26" aria-hidden="true" focusable="false">
+<path stroke="#6b3013" stroke-width="7" stroke-linecap="round" d="M97 12L117-14"/>
+<circle cx="126" cy="-26" r="14" fill="#bfe0ff" fill-opacity=".85" stroke="#f4c95d" stroke-width="4"/>
+<path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M118-27Q119-33 125-34"/>
+<path fill="#fff3dc" stroke="#6b3013" stroke-width="2.5" d="M13 15C13 5 19 2 27 2S41 5 41 15S35 24 27 24S13 24 13 15ZM79 15C79 5 85 2 93 2S107 5 107 15S101 24 93 24S79 24 79 15Z"/>
+<path fill="none" stroke="#6b3013" stroke-width="2" stroke-linecap="round" d="M23 16V22M31 16V22M89 16V22M97 16V22"/>
+</svg>
+</div>
+</header>
+<article id="card">
+<div class="progress">
+<p id="step"></p>
+<div id="paws" aria-hidden="true"><svg class="paw" aria-hidden="true" focusable="false"><use href="#paw"/></svg></div>
+</div>
+<div class="heading">
+<h2 id="stage-title" tabindex="-1" aria-describedby="step"></h2>
+<div id="finale" aria-hidden="true" hidden>
+<svg viewBox="0 0 150 216" aria-hidden="true" focusable="false">
+<use href="#shiba-body" y="96" width="150" height="120"/>
+<use href="#shiba-head" x="4" y="18" width="120" height="112"/>
+<use href="#face-happy" x="4" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="37" y="12" width="56" height="47"/>
+</svg>
+</div>
+</div>
+<p id="stage-text"></p>
+<div id="widget"></div>
+<form id="answer-form" autocomplete="off" hidden>
+<div id="answer-field">
+<label for="answer">Ответ</label>
+<input id="answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+</div>
+<button id="submit" type="submit">Проверить</button>
+</form>
+<div id="result" class="result">
+<p id="message" role="status"></p>
+<div id="reaction" aria-hidden="true">
+<svg class="mascot-head" viewBox="12 14 96 114" aria-hidden="true" focusable="false">
+<use href="#shiba-head" y="18" width="120" height="112"/>
+<use class="face-happy" href="#face-happy" y="18" width="120" height="112"/>
+<use class="face-puzzled" href="#face-puzzled" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="33" y="12" width="56" height="47"/>
+</svg>
+</div>
+</div>
+<button id="hint-button" class="secondary" type="button" aria-expanded="false" aria-controls="hint" hidden>Подсказка</button>
+<p id="hint" hidden></p>
+<noscript><p>Для квеста нужен JavaScript.</p></noscript>
+</article>
+<section id="restart" aria-label="Прогресс" hidden>
+<button id="restart-button" type="button">Начать заново</button>
+<div id="restart-confirm" role="group" aria-labelledby="restart-question" hidden>
+<p id="restart-question">Стереть все ответы и начать с первой загадки?</p>
+<button id="restart-yes" type="button">Да, стереть</button>
+<button id="restart-no" type="button">Отмена</button>
+</div>
+</section>
+</main>
+<script type="application/json" id="payload">{"version": 1, "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 600000}, "title": "Дело о новогоднем ключе", "first": {"kind": "puzzle", "title": "Надпись на стекле", "text": "Мороз нарисовал на окне узор, а кто-то дописал под ним строку.\nКаждая буква в ней сдвинута по алфавиту на одно и то же число шагов.\n\nПодберите сдвиг и введите два последних слова надписи.", "hint": "Сдвиг больше трёх, но меньше десяти.", "widget": {"kind": "cipher", "ciphertext": "Папщл йпчтёфкъ ъ шщжчвь южшхи"}}, "stages": [{"salt": "XGN4IRnvFMO7jAJ7Eybnww==", "nonce": "MMAdZFVehkg2Ge2z", "ct": "acWB5pj7xbN+8wHyvtX6lxLZLYmdnd9iuftpCitIqbHnosektBaYrTVh2FvDxrmyN2OaA6C2U7KxrIOV4MgEzmi1U6ppDEi+26n+lKZJLWgYwZzD8JPoXRyNFRwQ7mG2wRMg81B+hv00Byqc3NyJobYOYxh10kZATy31JPSALnwKXF+WHAIHRpvU7rRx2ArbNIbEhqiPwcrVrkKogpsV5CafiBYLCpjmLNKLrZ1nFS1tKbRa8+wtkcEIEgu+I/RACTqiSe2K0gp7vlvTpdYgjQmvqdWHdoGBmK6D5oj8MOPP0/hbf59qW2MF79EBVqTyHbqn/eNzXrpkllSOt7zmGKMnv87ngu0ykdnGNoIYo5nwu1X/c8R6pPh9L3HO+Myp6iyjZBjwDeur40hrSBgNL01hakJBnw3tywFeT5+I2o8HbscBxp74fJER375z3v9i5pO2SMStRnRza6LeT+I5CMAARRNuWMrhv1kP/e++nSsmnO0PsHKDQskSN07jL3BAlNuvZqn2FSB5tLPTDN8QIDbUE/Oxrg3I+KxX0aVUtMR5Q6I8WZ5y0P7oe2N1mBe2g7lX7i2KLoZUvKH7VQP4YQWtKpu/E/a1woHnS5iKF6dUgKO6ooKpUPY+WNnesPa6nIrxguOfK4r+Cqop4VcQF9xQt/ZUULsDX5IoZO2T8drQjfQYolVuVJ6tNd0lidDAjSRpCZfM30Jg+R1rNDJCM/KpiInrYYMG3iWp7DauUzBroJpu0G5zQueHNdmmI4PHEbahWnM2T31iDhvc1ZkSkm2f+JfiRZo7aIAm84v4jNy2Huj5w1d/jGZWkzQwV2V9csI+K9b0Jgv+WpHyDjKrf+crja0cnmfiIEdHosNcOtKeDl5gEq0CJeldUIFXiEALLHifamr0VpJ+l93WRCtyxcLf280w3p/kMah5eqL5nWD6Nu3wPyGcxSxa67+r61bMD01yXQsJBlaptBLx6JBRrbSNlFesgNXIlbiVsgZal/WuFEFK8c/qbdJdSTqWePNDRs+xXv0fUT0lmG1CardaepfdBjQr8FHQc83mFsWDI/wL0tHZx2GglhSrExpmpx/CPKhPzaEc0OdIMkk45xyifPGQWA3TPctmsW1xL6TDJu8ZhdxHACUL68bJuG7qWmj8Z8hDaavnO18hqdHXOIaeu5Hpv71cbkcSX7Dhbq5M/C9EB1JeFpffbb5B6Epa94oY7i+idbjwQ/lEBa+0SNyTOAIfVfurjxJzFlvzPkcuXFsC4wM6xmhwFsMTSsKfgM9ElfJuqA4pjiNA1KrVxcz3cGuagoQjKvg0PhfyaplYXoQLWIGKEbq3XER0VyzRw/n8HpIp7EKANqFXswo86OpgLLytiwDOPKEuOPfCejqNslg="}, {"salt": "azYXjFHpwOlcmaPPLmTBxg==", "nonce": "Bt/Y/e9MhfoiVlMk", "ct": "lcE5I6lB437jtWnFELZdIR2YcItfkUxZJZbuR4Yhuy3BoKkOwnhHUdy/WUSSk8l+vVtGG1r25xlQ6qVwsrsGYul2FUbtmLAReCS+FnkRstTpzCo3MqSUFLhpcCAtp0ttuHPSilIpUZMnBUNo4R1BXu0zVx9+vdxK1JeGZ4EKRe4NIbg2UPBmz3uUTa8dMog1Me9ewh7T0dX4xKZHOWoJI8QB2MiDiO9uikZk1x/8MMO/tXYrIRjNqu33KfyHoKJBpN2gALDib9KbwyY7Us/mnWMzRRYsf/zgxLC2G2vy4WJp9KrPwEVcLwlX/LKO8MqTDTcQn+MzQ0rkz91FjSJ58mqxufCRy9/bRWCzXBbqOd1Ppyd0cNg4Enb+7c1065unoTmfVO7wyKo5sh1wLmQP2vU0q03O7Pw6T4woXXGdq7GClDmBSb9nusWTlcbk1accNKH5hFBvNF3G9rOaNyAgS5pj8NxXQD2Iyc3zTjOR8YnycM2EUtJmEG7RfcmlRr+PCAIdkHASlIBmFpTXORuehC1ZFZg9ldWgIpbUzITDcz7yepeLPqCPP34Hqo3b+PLmRg8mAkMBdQdjsTtjSch+CcYMwvA2BH+7i8eHxXvSfIqDMiVHPjsMuiFHGM8QKlx6fmrH+Ev2JYLxKrucvv6Sj/F9Jl8c6C8nQixHQWGNij9SUCK2IUgFZV1HvbMufvz49BFnk/9rQruEJ8WWMwy6NnZDozl9e3P99ESmHDAI4lDBGY2XNX3HaawHKoKgepkSCTx8pB5K6MLTqJ0SitkVcWPMo9K925Izou3XJvPNTHv2hInxnOvzZYGaBg3euD4/aoeluFwrx805wFKnyFk3tot2LFM10jfU1lI1o4PMy/Fj7/N6VWmiJcyi85PLqM+uiPpum/7ZN5fYdIi2Ly6l/zYFVJ+frnwUCZxDZMizwHiiVfCYhevQo7DlSp/hABzEN51BnMeip9zzFGiT/Or3lxSom84EiZKctRrZBqgWBaHv/D8FrC3qgz2686z+ZL8ldnveo/5J+jSE8yXTF8vqhx1k2IoGSQtD88edt4kXOQi4V3bol/D/niFzZLYnA4ZN6gbYRzU44ZHFBspfCO1auLKVBwdkUQkRsNzJIyW/nZcRnVHo8QLb1L9vt4BppyNCFCSE9sueQjTbJHSTn8D/MrXNO2zHaZXuo8X/B2D9FOJpo0Xg4wJqBP/xTlQplZuNt/oV0QH4FzJyTZRoVvFrG/U+DyWpNy/Z+G70mGn2d+woBpEGVHXmpZP+rPC1jqzF4xkqkuMYz2v8JJnfUgmAtEe4uTiLEEjWi1YFeIz8mzdsU84ExUpEa46cOqHWD/NJoYKOF977zxIQwwp8JcyFWcBqVbJr1QJWIqvSLv7rhHE="}, {"salt": "1xoH4FS2ZXZYUcBfgGOcJQ==", "nonce": "QITwDvVOTmOBSM+X", "ct": "ZJ7rZGa3XJN0SururhhgTDXPzieFMiN8I9daaCcFgr8PXlQbcE2qLV4yak69HU7oMPZJHRSTHTglFy3coUxdSIddUSI56wM0Gn8wypy81WiLpYk0GZzNJLCbvXQgXldB4lLPBlLsO8s3G8ewLPZ8q8SpnIJEzWWtQFFeecm114ItvIMXAeEsJpTf0NtZzI+Cbq7yp/ZCNNjBbBHc1oAtg4clZteTnYiUF5UYOSEPaQ8aW+qVhYC/nyevp9ub2ofN7IvlhulNoX4gaU2luLpO9/Ac2/A1luE17r3EiXpAv7yz6Ft7LvVHKl11X0pRsuLFTWw2DTJh9QTyCLV/vOuztel3T3TXC3fqFxsoFD1s7t7CtEPX/kbl1a7eEbNBsjNUfRPPp4s+FuhUOur1jEvD8z6wKdlucJWplQInQDaReIISpGQc+xhntB2NR9xaVtClTBPv0Omh3WbcQzDKg0uM/m39rSVaQ1MXpcDhrEezWDzm2Mxm0PNPl3fA6JxVH4HeCfjlwSWs/Vo2VnrzRjyfu/bgIihykh64WC+qInoy1kiKWRFgH7msEshmNqqje+nm8t3WGjfIWBL1GFUPt8bhgUb8pTyeFir31xxTa464gMLTFcFJI3s9xPhXAfVR3iI4aonSpddCTMYZnEIcyj4XKR/rMeykP7nr9pgIZk75khD9I5RjrrS4NEs2bzoE5q4TS4XSch2HnF2VgOI2JKY7SV0Fu88/WhelASIVbI8IiVn2AU2jExEcvOwIt3Zc4Ue4O0ex7Zcs/lKN3ADLsCdOwx56unBOSjLmMhxnBQwgcLcHBbnSOmomSBwZzpUAxsB5o+FVVUOyZ3l3Q6oZ67RjHz070SGghE4iWtblpQ4MF+e3rKkpdOc7d6aS4GHDuZlHRdbiXr7hUYmo0X1v3ingOqPahIRsTp6YBkd5ZVv7GiV2TuZ2rAfgLutA1YrLrEp/jUYOfy/bqlr4tlmGevYMUYN127ICqiiysnko54AoFYV1uY8ARkfY4hX1Jc94yVSrWwNCAfMfwLTJbbHrAWQ/TkdYraswTv8pNnRGg8yGDykqgFbySua6VV20ywrZyzlMemuVcRN8uNphNGs4uG+CfjFnM6YqTCmDJ/qtWpW7KUGSnvpkKcrbTwKBobboRDzZMmF+4DRRkyXAxK3Ths0S9dtuBGe+yCIRPiD7Stayk8H5fuUVkDq2W18O16b/iJQSN1AScV97tbnFoUYGN8UGVfgH0KWaBqhoVXhuN0EiwUSaQnWnMDJgBZashJNVleltjiBe4F7D1GrfovaBL4SSqkso5S9K3zq9OXLrRqeBkpf2ndDEeeJr5baTBLg5ACaxq123Dgx28HjZEw2CHtXZ6opeLFvjayVvIQmdOa5VzLU="}, {"salt": "MBT2SxztHBqHlMDozOVBcg==", "nonce": "rHRbhoshv9fChY1w", "ct": "5+nDar+N+JDK30mccAML3NDDj9AeTr++q+6ifBPi40ERGv9nQgeRwc8OOCJ4z6zRwREWL4kOA90zAw4u6Lue+25O6Hz2DJu3IKpYV7sE8WbpJRrMSx8TpTASln8zzukGo7OV95l1S2UhnqZonvszaA7JUXjZf6rQ2w45CvtBX9NBq+x5ZWwXZqdBXD3KAhj2fH+pAHe03wobRKLku4vzIZCZYzLxmJ6qQ+lfCEvpn89TX7ozLaHIcyZHxGt1B9rFUOxyDXe2nlnAWxACaxvyc89EcM8ToZE2O/82EPHjs0iD/0qS2Th9Ts4Q3oI4PS+Cc6Co+2mMAJFO8KGWpxA7ysguy3mPk5MdsVN9/BT1stQSheqo4zxPwYLUKFk/VFl04RQ4BLi9zXZ6NZV2ttgiOWvywK7OdBPO040T0y+plJQReufLv/0MmuUxxAB0/PHpNd4UM4+3sZxusbyQYENkSPkOpVu+6AHfiSYEe50dTvTayyzCWwBcAEg9WLu6+RCeO3ZU+gM9W/W/76u7SO2N/20J6hwQxU7I8IKjv6LVv3aBtFTZJOZx2AkUy6Vu+vU859sYC/MHQJP2q92khwr9o+4sX6B0IrmFu5FVgyVjm6unj71Tp5beJD2sbqfw3uQ6dQMcxKBhQ+nSl6HFe+47OIiGTxgJb2G2Ll5DITo9QzW3qyqvduxAINc77sYsJaoXZQwtTbjy6Gedz6SKfpeIGJ6SDP49UPIihMpz6F6dnu+SAYXQKx0EvmkyxEucn50gN+CQblRvigafscxhLRl6BI2PWPcMuGjMpcug+zBNSX41422mNnGAGB6Svuy3Cbch4fbewuUmRMrGBZutHKfSauSBW1RqHwigyhylxbRDxPEvo8OoR0D5HRjDAqhrFE6+mHC/bznuhOaoq4PNBTSHbjkWVj52ME3qAdJZx7y4HCeB53Jyf8IHp21xAbgzQdCFvB0eBw/HTDw5rza276AXyrckewWV0Z5smMzDC8MZyu/K8DQcqy+/PR+ZaGHM8dGG6Ch+7Iul2rQzbDq3EEMEpl/jqml7rV1n4LI0jxA3QwP4BZRYB8IgNza6boaMjUfgQrQgVMZ3SxqQxgR2AriooSlqEDimFcXxKX+J+nehrmcBgsdfJ/dasqQSApnmIS6bZnkYj0+9vplXbxbs7+MJI5r7EJl/g1vVlM72J+BbUfMylVP/GdaJ9sKPkbcwCy6cLhSnFlsURbx/Edqwkf9SYk2dzJe5BjyEefrGAVVgNhcQdOpQATx1Oi0Ez3KOfiH83yb6M5t9JYAigiRmCF+kcTHmjPgAWyyTu/aGPhmOHCK6a+babJ+tgsn9kx+QxKw98/BMayPqgmwKpMN2Zl1ts2xUOqe1NJ0ifnEmP9zNmuA="}, {"salt": "vzJUOZZATM6HDYG/Ws4PeA==", "nonce": "4oRHa5TECZgHWje0", "ct": "I8nwDAVZmZfNp0NCypHY/BBE7OJa1xD18R7cYhi1sYzYJHBGQZBX3W0jOAJOeAg0K/Oe2p9t9TQZQ6OVb8DN/QrCAYa0ypfppNvke30tVBSaKRjnbfrocyBdyNbXz+LYvOCciwRSiR+5aSfLZyaxWi8uZlKnKvrdOQUwGR9GYfDfPYQSMIdK3UMDFl46TrXJdzbuVKRdGojjjBHB7f6+XoDNK8OUcFLkr8VPVuWrUEB9a7BpyjWQu8fZVn4VRfr2Nwg7cV5zJlll+r1HWz2vIdwSXpKps5Jv8gJQnJxNE1aHeN9h/s1q8OzjSitcZhFcrDpCZ3It+mD8h86mwmCeypgn5BmCZkjyvvWt4uyWzfhCpT/tgZw4OSULdAWn8c1ypkJ97Ukv5TJ4J1QLJR4IskK8Cv1CXmuLae3XlVPZnZX4oqY7wi0koOiLX62+Wwpfc8LXyYosaLhB9CyE7H5YQeq2Ghp1LzAO+fI0EcIOd1WgYpPnYqiroBEaqFt8uvVkdBEdJTMDrMcThvxbPfwx5Pr3i8PX7pM25PJLlsXyIOH0rKsP5me8pJVnu0HcBCYccT92uiWI8FVEbMTL5ony77JBd0ofhis5v5vS/aBkqBInP9tped/si57DI3CtEXdyFpZTkUP4dcxZ4MGvlVgyTqBfB6XwDvI7KhQHfv+j2WcHId08GiMOxZ2t6+PPJecrYZ6Sxx9/GPbKaiXQ8cgJ9ujMY8WHD70a5Y739zS+axgCA3TrYJpJa9Zv21rW43afdYayvLMtAKzugsznLHzjA8e6+tBV2mncURKpuBcwJR3h3B96B8Qo9pibX7fgDaJRlVfK01EJAx8LX4nDHriR1VPGrayw90K+dvX+m/Fab9Ms/gDV5xAIj5GsF9zJQmbLS+dXtmKZYS//YhpwS+yF7nQXUSE3/8c/y3ubzgdgkg2MRFCT3swj+aqoWaNX3ks9Lq9CN/P/yTkBew3dfiDi3O2G5XMwgcWB6VzOVe2QzLKeHJ8WVLTmEygA0kHj7GiLB2UMJ+0/jg1IveSgPH8QIYy7ddDqWzFAQi5LKEQATp8XC0Yxg0fhyX7d7SARzh3cXPOyPsqLF3ZOpe9X4dp88ix9kINkU0vI8sVcfMNRwnDAGxXLuNr9wAua72R1vs91JEyfiXrD4PJ573ij2dDTjmjl0dp+sKNsLOKR+lLjUPSgIDMFctB/aLeZYASlBbAbmZsmUgtm1yGDPe0x8BaqRXJ5ExkJZq5ZXWY57pmLjQgojUnwvFegvXdBfuxtd1tjT//JBp3Caibc/PQEnSXvxe5YRsfWViluqAJEwD6AgUXmoDjsI2riDv5JrkjO96UuoKTy+xo39g4is8eV9Y1EFOoVbdsZPEDcO2uMNXW+Vqs="}, {"salt": "Oqojn4vjekA6qemtKd09qA==", "nonce": "R/9VzzUJvkkj3uAL", "ct": "zQt/l85VccgBstCPWYNtivfDb0HYVh/7SpCBiYWQ/7lZVgBPUOSdmdhwxPD1W+AEqUOvvpXiicqn3urKGTS5S24cD44DTuJbig/WC+b7zAVSwHPJftVzNTAYpxMSC5BbWH+m6SptlNVc2yKeL/aG/DxDEJGBK0yagRxkyo0Pr+ELMwvjBc27Dz1YvbzOrl7cY26RJoUyU8pnlyV1B91zD72xWW20WHkQaShraXSr1/plUPBtr1f6v6aI6GCaavaMyswxoQMl7DLalf5q4ZICAD+WpIFt7BkBcspJJYDCsPVsJHHyxnhKnxRca2WV2tYcpKuUKumsYwfB9DpaAEBbzgLkbbz2uAQZZCk1dODpfPglPZ63RPkJDrXwahZTtIIUlRXNpn7YYLuKayN/xDhnTazy7muBLtxaQHqRcAIGMVEcPu0IxRbFtu+AIEAjoA3XnmOqq51iLjirgTi7Kp8dc6eg4tPH6TCUqfcKjAeLts6nz7qwx9qPhgs/3aFSTI/hIutUuezAp/H+RRSjGh/RAgknLQ7IBsAegbPaGMEz54zWw+CFf3bHihTsai+j/a3euN4Qz2IGvHS8FlHH81rItGcPfuzmndM4kDNIANOBy/OQ8yz7acrSOZ3JjoHoc93vA9vYYbzmu64WkqQcoCwWnkA/KqAZPGUIXBOK0hpAEsiEnYmnkukd0NAg9hFHf2UMC15A8ZZjnMjMgXp6SWYGb/OYlgOuj1zBLLaKiWD4TO5DBFZa1VMG8JafCKNN2L0ZsXOzRf1y9e9gRrVCZ7vVtGI7Dc+iqVJQC2mkrShTOQF5tjDmlSo7pTA3brH9Xwbh9vryqk+LXn6WT8v48pO10D88hpwuDpia27JLtoi8ktCa7pZ4Zrs5ZqZsXP8EJCFKLrNrNNaZJ7+R0kEXinaz5JjPX0Oux0z01AcwfMZHjhZkhTaeWuwf9vIhg610MOrxCyN2knkgbB/2TuWLJY1VWmK0ki00+Rq73TQeE686tgEn4mgosSBeLEeYt3j5eDv1Z3Kmz99jz2kdPtRS7E0xGyTQMozz/3Yap9KjxRnb9MSUyGT89/8cGRzD91I1ShsiYFUOjdiFsGKJf6L4GdF0wh3DF+Nga/DOHsyEKiIHn/AU7JhhgviFF37Ep/2CeU571NyouVr3xhIgYdccYMrr8XcRfLwNHcoZDJyvpmQlfeMR67SiDlTWAMY72mU1Wph2rai72eIZFtjJkDQwjTzGY5mlSvMfAFk+L3mdf4zRlenF/OlpiNkAIQwEdzGoh/Hpf9G+9rHt3WD/p0V4bwsMp0w/DMZe7sF1eeeemLnI39oUqtOhch/csXpZgjIxJTcWHjWUp7hGQqEDrpWaUHJJSrQribufso6wsuR1xcnTjek="}]}</script>
+<script>"use strict";
+
+// Everything above "DOM helpers" works without a document, so Node.js tests can
+// call it.
+
+// Answers and decryption. They mirror casefile/crypto.py: change both sides
+// together.
+
+function normalizeAnswer(answer) {
+  return answer
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9]+/g, " ")
+    .trim();
+}
+
+function decodeBase64(text) {
+  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+}
+
+async function deriveKey(answers, salt, kdf) {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(answers.join("\n")),
+    kdf.name,
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: kdf.name, hash: kdf.hash, salt, iterations: kdf.iterations },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"],
+  );
+}
+
+// Opens the stage that the given normalized answers unlock. Returns null if
+// an answer is wrong. Any other failure throws.
+async function decryptStage(payload, answers) {
+  const number = answers.length;
+  const stage = payload.stages[number - 1];
+  const key = await deriveKey(answers, decodeBase64(stage.salt), payload.kdf);
+  const algorithm = {
+    name: "AES-GCM",
+    iv: decodeBase64(stage.nonce),
+    additionalData: new TextEncoder().encode(`casefile:v${payload.version}:${number}`),
+  };
+  let plaintext;
+  try {
+    plaintext = await crypto.subtle.decrypt(algorithm, key, decodeBase64(stage.ct));
+  } catch (error) {
+    if (error.name === "OperationError") {
+      return null;
+    }
+    throw error;
+  }
+  return JSON.parse(new TextDecoder().decode(plaintext));
+}
+
+// Widget logic. The alphabets and the notes mirror casefile/kinds.py.
+
+const RUSSIAN_LETTERS = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+const LATIN_LETTERS = "abcdefghijklmnopqrstuvwxyz";
+const ALPHABETS = [RUSSIAN_LETTERS, LATIN_LETTERS].flatMap((letters) => [
+  letters,
+  letters.toUpperCase(),
+]);
+
+// Notes from C4 to C5 and their distance from C4 in semitones.
+const NOTES = [
+  ["до", 0],
+  ["ре", 2],
+  ["ми", 4],
+  ["фа", 5],
+  ["соль", 7],
+  ["ля", 9],
+  ["си", 11],
+  ["до2", 12],
+];
+const C4_FREQUENCY = 261.63;
+
+function wrapIndex(index, size) {
+  return ((index % size) + size) % size;
+}
+
+function shiftLetters(text, shift) {
+  return Array.from(text, (char) => {
+    const letters = ALPHABETS.find((candidate) => candidate.includes(char));
+    return letters ? letters[wrapIndex(letters.indexOf(char) + shift, letters.length)] : char;
+  }).join("");
+}
+
+// The number of different shifts. The build guarantees that one of them decodes
+// a text with both alphabets.
+function countShifts(text) {
+  const isRussian = Array.from(text.toLowerCase()).some((char) => RUSSIAN_LETTERS.includes(char));
+  return isRussian ? RUSSIAN_LETTERS.length : LATIN_LETTERS.length;
+}
+
+function lockAnswer(symbols, positions) {
+  return positions.map((position) => symbols[position].name).join(" ");
+}
+
+function melodyAnswer(bells) {
+  return bells.map((bell) => NOTES[bell][0]).join(" ");
+}
+
+function orderAnswer(numbers) {
+  return numbers.join(" ");
+}
+
+// Returns a copy with the item at the index moved up (-1) or down (1).
+function moveItem(items, index, step) {
+  const moved = [...items];
+  [moved[index], moved[index + step]] = [moved[index + step], moved[index]];
+  return moved;
+}
+
+// Saved progress: the accepted answers in normalized form.
+
+// All pages of an origin share one store, so the keys of this page start with its
+// path. A host serves the same page with and without the file name.
+function progressPrefix(pathname) {
+  return `casefile:progress:${pathname.replace(/\/index\.html$/, "/")}:`;
+}
+
+// The rest of the key depends on the payload, so a rebuilt quest does not see old
+// answers.
+async function payloadDigest(payloadText) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payloadText));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+  return hex.join("");
+}
+
+// Returns no answers if the stored text is not something that this page wrote.
+function parseProgress(text, limit) {
+  let answers;
+  try {
+    answers = JSON.parse(text)?.answers;
+  } catch {
+    return [];
+  }
+  const isValid =
+    Array.isArray(answers) &&
+    answers.length <= limit &&
+    answers.every(
+      (answer) => typeof answer === "string" && answer !== "" && normalizeAnswer(answer) === answer,
+    );
+  return isValid ? answers : [];
+}
+
+// localStorage can be absent, blocked or full. The quest then continues from
+// memory.
+function createProgressStore(prefix, digest) {
+  const key = prefix + digest;
+
+  function attempt(operation) {
+    try {
+      return operation(globalThis.localStorage);
+    } catch {
+      return null;
+    }
+  }
+
+  // A digest holds no colon. A longer rest belongs to another page whose path
+  // continues with a colon.
+  function isOlderBuild(name) {
+    return name.startsWith(prefix) && name !== key && !name.slice(prefix.length).includes(":");
+  }
+
+  function removeOlderBuilds() {
+    attempt((storage) => {
+      // A removal changes the indexes, so read all names first.
+      const names = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+      names.filter(isOlderBuild).forEach((name) => storage.removeItem(name));
+    });
+  }
+
+  return {
+    removeOlderBuilds,
+    load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
+    save: (answers) => attempt((storage) => storage.setItem(key, JSON.stringify({ answers }))),
+    clear: () => {
+      attempt((storage) => storage.removeItem(key));
+      removeOlderBuilds();
+    },
+  };
+}
+
+// Sound. Browsers allow it only after a gesture, so the first tap creates the
+// context. A failure must not stop the puzzle.
+
+function createBellPlayer() {
+  let context = null;
+
+  function ring(frequency, volume, seconds) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + seconds);
+  }
+
+  return (bell) => {
+    try {
+      context ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
+      if (context.state !== "running") {
+        context.resume().catch(() => {});
+      }
+      const frequency = C4_FREQUENCY * 2 ** (NOTES[bell][1] / 12);
+      ring(frequency, 0.3, 1.5);
+      // An inharmonic overtone makes the tone sound like a bell.
+      ring(frequency * 2.76, 0.1, 0.6);
+    } catch {
+      // The page counts the notes without sound.
+    }
+  };
+}
+
+// DOM helpers and widgets. Quest text becomes text nodes and attribute values,
+// never markup.
+
+function create(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    node.setAttribute(name, value);
+  }
+  node.append(...children);
+  return node;
+}
+
+function createButton(attributes, text, onClick) {
+  const button = create("button", { type: "button", ...attributes }, text);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// Each function below returns the nodes of a widget. If the widget itself gives
+// the answer, it also returns readAnswer; that function returns null while the
+// answer is incomplete.
+
+function createCipherWidget({ ciphertext }) {
+  const count = countShifts(ciphertext);
+  const slider = create("input", {
+    type: "range",
+    min: "0",
+    max: String(count - 1),
+    "aria-label": "Сдвиг",
+  });
+  const value = create("output", { class: "shift-value" });
+  const decoded = create("p", { class: "cipher-text decoded" });
+
+  function show(shift) {
+    slider.value = String(shift);
+    value.textContent = `Сдвиг: ${shift}`;
+    decoded.textContent = shiftLetters(ciphertext, -shift);
+  }
+
+  const turn = (step) => () => show(wrapIndex(Number(slider.value) + step, count));
+  slider.addEventListener("input", () => show(Number(slider.value)));
+  show(0);
+  return {
+    nodes: [
+      create("p", { class: "caption" }, "Шифр"),
+      create("p", { class: "cipher-text" }, ciphertext),
+      create(
+        "div",
+        { class: "shift" },
+        createButton({ "aria-label": "Уменьшить сдвиг" }, "−", turn(-1)),
+        slider,
+        createButton({ "aria-label": "Увеличить сдвиг" }, "+", turn(1)),
+      ),
+      value,
+      create("p", { class: "caption" }, "Расшифровка"),
+      decoded,
+    ],
+  };
+}
+
+const GRID_MARKS = [
+  { sign: "", name: "пусто" },
+  { sign: "✕", name: "нет" },
+  { sign: "✓", name: "да" },
+];
+
+function createLogicWidget({ rows, columns, clues }) {
+  function createCell(row, column) {
+    let index = 0;
+    const button = createButton({}, "", () => {
+      index = wrapIndex(index + 1, GRID_MARKS.length);
+      show();
+    });
+    function show() {
+      const mark = GRID_MARKS[index];
+      button.textContent = mark.sign;
+      button.className = `mark mark-${index}`;
+      button.setAttribute("aria-label", `${row}, ${column}: ${mark.name}`);
+    }
+    show();
+    return create("td", {}, button);
+  }
+
+  const header = create(
+    "tr",
+    {},
+    create("td", {}),
+    ...columns.map((column) => create("th", { scope: "col" }, column)),
+  );
+  const body = rows.map((row) =>
+    create(
+      "tr",
+      {},
+      create("th", { scope: "row" }, row),
+      ...columns.map((column) => createCell(row, column)),
+    ),
+  );
+  return {
+    nodes: [
+      create("ol", { class: "clues" }, ...clues.map((clue) => create("li", {}, clue))),
+      create(
+        "div",
+        { class: "grid-box" },
+        create("table", { "aria-label": "Таблица для заметок" }, header, ...body),
+      ),
+      create("p", { class: "note" }, "Таблица только для заметок. Нажмите на клетку: ✕, затем ✓."),
+    ],
+  };
+}
+
+function createLockWidget({ symbols, dials }) {
+  const positions = Array(dials).fill(0);
+
+  function createDial(index) {
+    const name = `Диск ${index + 1}`;
+    const glyph = create("span", { class: "glyph", "aria-hidden": "true" });
+    const spoken = create("span", { class: "visually-hidden", role: "status" });
+
+    function show() {
+      const symbol = symbols[positions[index]];
+      glyph.textContent = symbol.glyph;
+      spoken.textContent = symbol.name;
+    }
+
+    const turn = (step) => () => {
+      positions[index] = wrapIndex(positions[index] + step, symbols.length);
+      show();
+    };
+    show();
+    return create(
+      "div",
+      { class: "dial", role: "group", "aria-label": name },
+      createButton({ "aria-label": `${name}: предыдущий символ` }, "▲", turn(-1)),
+      glyph,
+      spoken,
+      createButton({ "aria-label": `${name}: следующий символ` }, "▼", turn(1)),
+    );
+  }
+
+  return {
+    nodes: [create("div", { class: "lock" }, ...positions.map((_, index) => createDial(index)))],
+    readAnswer: () => lockAnswer(symbols, positions),
+  };
+}
+
+function createMelodyWidget({ labels, length }, playBell) {
+  let bells = [];
+  const count = create("p", { class: "note", role: "status" });
+
+  function enter(entered) {
+    bells = entered;
+    count.textContent = `Сыграно нот: ${bells.length} из ${length}`;
+  }
+
+  function tap(bell) {
+    playBell(bell);
+    if (bells.length < length) {
+      enter([...bells, bell]);
+    }
+  }
+
+  enter([]);
+  return {
+    nodes: [
+      create(
+        "div",
+        { class: "bells" },
+        ...labels.map((label, bell) =>
+          createButton({ class: "bell", "aria-label": `Колокольчик ${label}` }, label, () =>
+            tap(bell),
+          ),
+        ),
+      ),
+      count,
+      createButton({ class: "secondary" }, "Сбросить", () => enter([])),
+    ],
+    readAnswer: () => (bells.length === length ? melodyAnswer(bells) : null),
+  };
+}
+
+function createOrderWidget({ items }) {
+  const list = create("ol", { class: "order" });
+  const spoken = create("p", { class: "visually-hidden", role: "status" });
+  let rows = items.map((item, index) => {
+    const row = { number: index + 1 };
+    row.up = createButton({ "aria-label": `Выше: ${item}` }, "↑", () => move(row, -1));
+    row.down = createButton({ "aria-label": `Ниже: ${item}` }, "↓", () => move(row, 1));
+    row.node = create("li", {}, create("span", { class: "item" }, item), row.up, row.down);
+    return row;
+  });
+
+  function show() {
+    rows.forEach((row, index) => {
+      row.up.disabled = index === 0;
+      row.down.disabled = index === rows.length - 1;
+    });
+    list.replaceChildren(...rows.map((row) => row.node));
+  }
+
+  function move(row, step) {
+    const index = rows.indexOf(row);
+    rows = moveItem(rows, index, step);
+    show();
+    spoken.textContent = `Место ${index + step + 1} из ${rows.length}`;
+    // The new place in the document drops the focus. At the end of the list the
+    // used button is disabled and cannot take it back.
+    const [used, other] = step < 0 ? [row.up, row.down] : [row.down, row.up];
+    (used.disabled ? other : used).focus();
+  }
+
+  show();
+  return {
+    nodes: [list, spoken],
+    readAnswer: () => orderAnswer(rows.map((row) => row.number)),
+  };
+}
+
+const WIDGETS = {
+  cipher: createCipherWidget,
+  logic: createLogicWidget,
+  lock: createLockWidget,
+  melody: createMelodyWidget,
+  order: createOrderWidget,
+};
+
+// Page wiring.
+
+const SUCCESS_MILLISECONDS = 1200;
+const TILT_MILLISECONDS = 1000;
+
+async function startQuest() {
+  const mascot = document.getElementById("mascot");
+  const reaction = document.getElementById("reaction");
+  const finale = document.getElementById("finale");
+  const paws = document.getElementById("paws");
+  const card = document.getElementById("card");
+  const step = document.getElementById("step");
+  const stageTitle = document.getElementById("stage-title");
+  const stageText = document.getElementById("stage-text");
+  const widgetBox = document.getElementById("widget");
+  const form = document.getElementById("answer-form");
+  const answerField = document.getElementById("answer-field");
+  const input = document.getElementById("answer");
+  const button = document.getElementById("submit");
+  const message = document.getElementById("message");
+  const result = document.getElementById("result");
+  const hintButton = document.getElementById("hint-button");
+  const hint = document.getElementById("hint");
+  const restart = document.getElementById("restart");
+  const restartButton = document.getElementById("restart-button");
+  const restartConfirm = document.getElementById("restart-confirm");
+  const restartYes = document.getElementById("restart-yes");
+  const restartNo = document.getElementById("restart-no");
+  const payloadText = document.getElementById("payload").textContent;
+  const payload = JSON.parse(payloadText);
+  const playBell = createBellPlayer();
+  let store = null;
+  let solved = [];
+  let readAnswer = null;
+  let tiltTimer;
+
+  // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
+  // small face beside the result repeats the state: on a phone the mascot is often
+  // off screen.
+  function showMascot(state) {
+    clearTimeout(tiltTimer);
+    mascot.className = state;
+    reaction.className = state;
+  }
+
+  function tiltMascot() {
+    showMascot("puzzled");
+    tiltTimer = setTimeout(() => showMascot(""), TILT_MILLISECONDS);
+  }
+
+  // The template holds one paw. Its copies keep the SVG namespace.
+  function createPaws() {
+    const [paw] = paws.children;
+    paws.replaceChildren(...payload.stages.map(() => paw.cloneNode(true)));
+  }
+
+  function showPaws() {
+    Array.from(paws.children).forEach((paw, index) => {
+      paw.setAttribute("class", index < solved.length ? "paw filled" : "paw");
+    });
+  }
+
+  function showMessage(text, state = "") {
+    message.textContent = text;
+    message.className = state;
+  }
+
+  function toggleHint(open) {
+    hint.hidden = !open;
+    hintButton.setAttribute("aria-expanded", String(open));
+  }
+
+  function toggleRestart(open) {
+    restartConfirm.hidden = !open;
+    restartButton.hidden = open;
+  }
+
+  function showStage(content) {
+    const isFinal = content.kind === "final";
+    const widget = content.widget
+      ? WIDGETS[content.widget.kind](content.widget, playBell)
+      : { nodes: [] };
+    readAnswer = widget.readAnswer ?? (() => input.value);
+
+    showMascot("");
+    // The large drawing replaces the small one.
+    mascot.hidden = isFinal;
+    finale.hidden = !isFinal;
+    showPaws();
+    step.textContent = isFinal ? "" : `Загадка ${solved.length + 1} из ${payload.stages.length}`;
+    stageTitle.textContent = content.title;
+    stageText.textContent = content.text;
+    widgetBox.replaceChildren(...widget.nodes);
+    form.hidden = isFinal;
+    answerField.hidden = Boolean(widget.readAnswer);
+    input.value = "";
+    showMessage("");
+    // No answer comes after the final message, so the row would be a blank band.
+    result.hidden = isFinal;
+    hint.textContent = content.hint ?? "";
+    hintButton.hidden = content.hint === undefined;
+    toggleHint(false);
+    restart.hidden = solved.length === 0;
+    toggleRestart(false);
+  }
+
+  // The input becomes read-only, not disabled: a disabled input loses focus
+  // and closes the keyboard on a phone.
+  function setBusy(busy) {
+    input.readOnly = busy;
+    button.disabled = busy;
+    restartYes.disabled = busy;
+  }
+
+  // The busy state disables the button, and a disabled button loses the focus. If
+  // the player moved the focus during the check, it stays there.
+  function returnFocus(control) {
+    if (document.activeElement === document.body) {
+      control.focus();
+    }
+  }
+
+  async function checkAnswer() {
+    const focused = document.activeElement;
+    const entered = readAnswer();
+    if (entered === null) {
+      showMessage("Сначала сыграйте все ноты", "wrong");
+      return;
+    }
+    const answer = normalizeAnswer(entered);
+    if (!answer) {
+      showMessage("Неверно", "wrong");
+      tiltMascot();
+      return;
+    }
+    setBusy(true);
+    showMessage("Проверяем ответ…");
+    showMascot("");
+    try {
+      const answers = [...solved, answer];
+      const content = await decryptStage(payload, answers);
+      if (content === null) {
+        showMessage("Неверно", "wrong");
+        tiltMascot();
+        return;
+      }
+      solved = answers;
+      store?.save(solved);
+      showMessage("Верно!", "right");
+      card.className = "solved";
+      showMascot("happy");
+      showPaws();
+      await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
+      card.className = "";
+      showStage(content);
+      stageTitle.focus();
+    } catch {
+      // For example, crypto.subtle does not exist on a plain HTTP page.
+      showMessage(
+        "Не удалось проверить ответ. Откройте страницу по HTTPS в современном браузере.",
+        "wrong",
+      );
+    } finally {
+      setBusy(false);
+      returnFocus(focused);
+    }
+  }
+
+  // Returns the first unsolved puzzle, or the final message.
+  async function restoreProgress() {
+    try {
+      const digest = await payloadDigest(payloadText);
+      store = createProgressStore(progressPrefix(location.pathname), digest);
+      store.removeOlderBuilds();
+      const saved = store.load(payload.stages.length);
+      if (saved.length > 0) {
+        showMessage("Восстанавливаем прогресс…");
+      }
+      // A stage opens only with all earlier answers, so the last one that opens
+      // proves the others, and a good store costs one key derivation.
+      for (let count = saved.length; count > 0; count -= 1) {
+        const answers = saved.slice(0, count);
+        const content = await decryptStage(payload, answers);
+        if (content !== null) {
+          solved = answers;
+          return content;
+        }
+      }
+    } catch {
+      // The browser cannot decrypt. The first check reports this to the player.
+    }
+    return payload.first;
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    return button.disabled ? undefined : checkAnswer();
+  });
+  hintButton.addEventListener("click", () => toggleHint(hint.hidden));
+  // Not confirm(): the browsers inside messengers can suppress it.
+  restartButton.addEventListener("click", () => {
+    toggleRestart(true);
+    restartNo.focus();
+  });
+  restartNo.addEventListener("click", () => {
+    toggleRestart(false);
+    restartButton.focus();
+  });
+  restartYes.addEventListener("click", () => {
+    store?.clear();
+    solved = [];
+    showStage(payload.first);
+    stageTitle.focus();
+  });
+
+  createPaws();
+  document.title = payload.title;
+  document.getElementById("quest-title").textContent = payload.title;
+  setBusy(true);
+  showStage(await restoreProgress());
+  // This also clears a busy state that a reload restored.
+  setBusy(false);
+}
+
+// Node.js tests evaluate this script without a document to reach the functions
+// above, which are globals of a classic script.
+if (typeof document !== "undefined") {
+  startQuest();
+}
+</script>
+</body>
+</html>
