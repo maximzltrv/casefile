@@ -51,6 +51,38 @@ def test_no_attribute_can_load_a_resource(example: Page) -> None:
             assert not (value or "").strip().startswith("//"), (element.tag, name)
 
 
+def test_browser_never_repaints_the_page_for_a_dark_theme(example: Page) -> None:
+    # Without `only` a forced dark theme makes the bell labels unreadable.
+    assert re.search(r"color-scheme: only light;", rule(example, ":root"))
+    assert example.find("style").text.count("color-scheme:") == 1
+
+
+def test_bell_label_lies_on_one_tone(example: Page) -> None:
+    gradient = re.search(r"background: linear-gradient\((.*)\);", rule(example, ".bell"))
+
+    assert gradient
+    stops = re.findall(r"(#\w+) (\d+)%", gradient[1])
+    # The label is one line in the middle of the bell.
+    ((first, start), (last, end)) = stops
+    assert first == last
+    assert int(start) <= 25
+    assert int(end) >= 75
+
+
+def test_glow_stays_behind_the_mascot(example: Page) -> None:
+    # The glow leaves the window for the layer of `main`. A z-index of the window
+    # would keep the glow above the mascot.
+    assert "z-index: -1;" in rule(example, "#card::after")
+    assert "isolation: isolate;" in rule(example, "main")
+    assert not re.search(r"z-index|isolation|transform|opacity|filter", rule(example, "#card"))
+
+
+def test_sky_reaches_the_end_of_the_page(example: Page) -> None:
+    # A bottom margin of the last element would collapse through the body.
+    assert re.search(r"padding-bottom: 1\.5rem;", rule(example, "body"))
+    assert re.search(r"margin: 0 auto;", rule(example, "footer"))
+
+
 def test_every_drawn_reference_has_its_symbol(example: Page) -> None:
     # A wrong id draws nothing and gives no error.
     symbols = {e.attrs["id"] for e in example.elements if e.tag == "symbol"}
