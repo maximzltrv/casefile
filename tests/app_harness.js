@@ -224,6 +224,7 @@ function fullSnapshot() {
     mascot: isVisible(mascot) ? mascot.className : null,
     reaction: isVisible(reaction) ? reaction.className : null,
     finale: isVisible(byId("finale")),
+    resultRow: isVisible(byId("result")),
     paws: byId("paws").children.map((paw) => paw.className),
     fieldVisible: isVisible(byId("answer")),
     buttons: visible

@@ -469,6 +469,7 @@ async function startQuest() {
   const input = document.getElementById("answer");
   const button = document.getElementById("submit");
   const message = document.getElementById("message");
+  const result = document.getElementById("result");
   const hintButton = document.getElementById("hint-button");
   const hint = document.getElementById("hint");
   const restart = document.getElementById("restart");
@@ -545,6 +546,8 @@ async function startQuest() {
     answerField.hidden = Boolean(widget.readAnswer);
     input.value = "";
     showMessage("");
+    // No answer comes after the final message, so the row would be a blank band.
+    result.hidden = isFinal;
     hint.textContent = content.hint ?? "";
     hintButton.hidden = content.hint === undefined;
     toggleHint(false);

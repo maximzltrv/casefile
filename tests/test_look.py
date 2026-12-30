@@ -271,7 +271,34 @@ def test_restart_calms_the_small_face(run_app: RunApp, page: Page) -> None:
 def test_small_face_leaves_with_the_last_puzzle(run_app: RunApp) -> None:
     result = drive(run_app, build(quest_of("text")), *RIGHT)
 
-    assert (result["states"][-1]["title"], result["states"][-1]["reaction"]) == ("Финал", "")
+    assert (result["states"][-1]["title"], result["states"][-1]["reaction"]) == ("Финал", None)
+
+
+@pytest.mark.parametrize("solved", [0, 1])
+def test_result_row_leaves_only_the_final_message(
+    run_app: RunApp, page: Page, solved: int
+) -> None:
+    storage = {storage_key(page): stored(*["полная луна"] * solved)}
+
+    result = drive(run_app, page, *RIGHT * (3 - solved), *RESTART, storage=storage)
+
+    # The row keeps its height on a puzzle, so it stays there also while it is empty.
+    puzzles = result["states"][: 1 + 2 * (3 - solved) - 1]
+    final = result["states"][len(puzzles)]
+    assert all(state["resultRow"] for state in [*puzzles, *result["successes"]])
+    assert (final["title"], final["resultRow"]) == ("Финал", False)
+    assert result["states"][-1]["resultRow"]
+
+
+def test_result_row_is_hidden_after_a_reload_of_a_finished_quest(
+    run_app: RunApp, page: Page
+) -> None:
+    storage = {storage_key(page): stored(*["полная луна"] * 3)}
+
+    result = drive(run_app, page, storage=storage)
+
+    (start,) = result["states"]
+    assert (start["title"], start["resultRow"]) == ("Финал", False)
 
 
 # The step.

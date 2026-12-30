@@ -176,10 +176,10 @@ def test_both_faces_agree_at_every_moment(run_app: RunApp, page: Page) -> None:
     )
 
     moments = [*result["states"], *result["decrypting"], *result["successes"]]
-    assert {state["reaction"] for state in moments} == {"", "puzzled", "happy"}
+    assert {state["reaction"] for state in moments} == {None, "", "puzzled", "happy"}
     for state in moments:
-        # The final message hides the mascot. Its small face must be calm.
-        assert state["reaction"] == (state["mascot"] or "")
+        # The final message hides the mascot and the row of the small face.
+        assert state["reaction"] == state["mascot"]
 
 
 def test_style_sheet_draws_the_face_of_the_state(example: Page) -> None:
