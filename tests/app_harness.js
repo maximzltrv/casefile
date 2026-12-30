@@ -224,6 +224,12 @@ function fullSnapshot() {
     mascot: isVisible(mascot) ? mascot.className : null,
     reaction: isVisible(reaction) ? reaction.className : null,
     finale: isVisible(byId("finale")),
+    finalLabel: isVisible(byId("final-label")) ? byId("final-label").textContent : null,
+    signature: isVisible(byId("signature")) ? byId("signature").textContent : null,
+    stamps: byId("stamps").children.filter(isVisible).map((stamp) => stamp.id),
+    printHelp: isVisible(byId("print-help")) ? byId("print-help").textContent : null,
+    printHelpState: byId("print-help").className,
+    questTitleState: byId("quest-title").className,
     resultRow: isVisible(byId("result")),
     paws: byId("paws").children.map((paw) => paw.className),
     fieldVisible: isVisible(byId("answer")),
@@ -348,6 +354,21 @@ function installAudio(mode) {
   return log;
 }
 
+// Print modes: "standard", "missing" or "broken" (the call throws). Returns the list of
+// the states at each call.
+function installPrint(mode) {
+  const calls = [];
+  if (mode !== "missing") {
+    globalThis.print = () => {
+      calls.push(fullSnapshot());
+      if (mode === "broken") {
+        throw new Error("synthetic print failure");
+      }
+    };
+  }
+  return calls;
+}
+
 // Loads the page from `path`. The wait after a correct answer ends at once;
 // `successes` gets the state during that wait. The timer that ends the tilt of the
 // mascot stays in `timers` until the "wait" action or that wait, which is longer.
@@ -369,6 +390,7 @@ function loadPage({ script, elements, storage = {}, audio = "missing", ...option
   const page = {
     items: installStorage(storage, options.brokenStorage ?? []),
     audio: installAudio(audio),
+    prints: installPrint(options.print ?? "standard"),
     successes: [],
     timers: new Map(),
     fireTimers() {
@@ -475,6 +497,7 @@ const commands = {
       successes: page.successes,
       storage: Object.fromEntries(page.items),
       audio: page.audio,
+      prints: page.prints,
     };
   },
 };

@@ -7,10 +7,18 @@ from typing import Any
 import pytest
 
 from casefile.loader import QuestError, load_quest, parse_quest
-from casefile.model import CipherWidget, LockWidget, LogicWidget, MelodyWidget, OrderWidget
+from casefile.model import (
+    CipherWidget,
+    EnvelopeWidget,
+    LockWidget,
+    LogicWidget,
+    MelodyWidget,
+    OrderWidget,
+)
 from support import EXAMPLE
 
 SECRET = "тайна"
+ANSWER_RULE = "'answer' can hold only Latin letters, Russian letters, digits 0-9 and spaces"
 
 VALID: dict[str, Any] = {
     "title": SECRET,
@@ -32,11 +40,14 @@ def test_load_example() -> None:
         LockWidget,
         MelodyWidget,
         OrderWidget,
-        type(None),
+        EnvelopeWidget,
     ]
     assert all(puzzle.hint for puzzle in quest.puzzles)
     assert len(quest.puzzles[-1].answer.split()) > 2
     assert quest.final.title == "Дело закрыто"
+    assert quest.final.label
+    assert quest.final.signature
+    assert quest.final.stamp == "star"
 
 
 def test_one_puzzle_is_enough() -> None:
@@ -77,7 +88,7 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q.update(final=SECRET), "final: a table is required"),
         (
             lambda q: q["final"].update(answer=SECRET),
-            "final: unknown key; allowed keys: title, text",
+            "final: unknown key; allowed keys: title, text, label, signature, stamp",
         ),
         (lambda q: q["final"].pop("title"), "final: 'title' must be a non-empty string"),
         (lambda q: q["final"].pop("text"), "final: 'text' must be a non-empty string"),
@@ -91,6 +102,140 @@ def test_invalid_definition(change: Callable[[dict[str, Any]], object], message:
         parse_quest(data)
 
     assert str(caught.value) == message
+
+
+# The optional keys of the final message.
+
+
+def with_final(**keys: object) -> dict[str, Any]:
+    return VALID | {"final": VALID["final"] | keys}
+
+
+def test_final_message_without_optional_keys() -> None:
+    final = parse_quest(VALID).final
+
+    assert (final.label, final.signature, final.stamp) == (None, None, "star")
+
+
+@pytest.mark.parametrize("stamp", ["star", "heart", "plane"])
+def test_final_message_keeps_the_optional_keys_as_written(stamp: str) -> None:
+    label, signature = "Ё" * 39 + " ", " " + "ё" * 59
+
+    final = parse_quest(with_final(label=label, signature=signature, stamp=stamp)).final
+
+    assert (final.label, final.signature, final.stamp) == (label, signature, stamp)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        *(
+            (key, value, f"'{key}' must be a non-empty string")
+            for key in ("label", "signature")
+            for value in ("", " \n", 1, [SECRET])
+        ),
+        ("label", SECRET * 8 + "a", "'label' can hold at most 40 characters"),
+        ("signature", SECRET * 12 + "a", "'signature' can hold at most 60 characters"),
+        *(
+            ("stamp", value, "'stamp' must be one of: star, heart, plane")
+            for value in (SECRET, "Star", "", 1, ["star"], {"star": 1})
+        ),
+    ],
+)
+def test_invalid_optional_key_of_the_final_message(key: str, value: object, message: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_final(**{key: value}))
+
+    assert str(caught.value) == f"final: {message}"
+
+
+# The envelope puzzle.
+
+PHRASE = "якорь мармелад овраг кот"
+
+
+def with_envelope(**keys: object) -> dict[str, Any]:
+    """Return a quest whose second and last puzzle has the kind ``envelope``."""
+    envelope = {"title": SECRET, "text": SECRET, "kind": "envelope", "answer": PHRASE} | keys
+    return VALID | {"puzzle": [VALID["puzzle"][0], envelope]}
+
+
+@pytest.mark.parametrize("answer", [PHRASE, "  Ёлка  ABC 123 дом2 ещё "])
+def test_envelope(answer: str) -> None:
+    puzzle = parse_quest(with_envelope(answer=answer, hint=SECRET)).puzzles[1]
+
+    assert isinstance(puzzle.widget, EnvelopeWidget)
+    assert (puzzle.answer, puzzle.hint) == (answer, SECRET)
+
+
+def test_envelope_can_be_the_only_puzzle() -> None:
+    data = with_envelope()
+
+    assert len(parse_quest(data | {"puzzle": data["puzzle"][1:]}).puzzles) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        *(
+            (answer, "'answer' for kind 'envelope' must have at least 4 words")
+            for answer in ("тайна", "якорь мармелад овраг", "якорь мармелад  овраг ", "да да да")
+        ),
+        *(
+            (
+                answer,
+                "every word of 'answer' for kind 'envelope' must have at least 3 characters",
+            )
+            for answer in ("якорь мармелад овраг ёж", "а якорь мармелад овраг кот")
+        ),
+        *(
+            (answer, "'answer' for kind 'envelope' must not repeat a word")
+            for answer in ("кот якорь кот овраг", "Ёлка якорь елка овраг", "кот лес дом сад КОТ")
+        ),
+        ("кто-то якорь мармелад овраг", ANSWER_RULE),
+        (1, "'answer' must be a non-empty string"),
+    ],
+)
+def test_invalid_envelope_answer(answer: object, message: str) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_envelope(answer=answer))
+
+    assert str(caught.value) == f"puzzle 2: {message}"
+
+
+def test_envelope_needs_an_answer() -> None:
+    data = with_envelope()
+    del data["puzzle"][1]["answer"]
+
+    with pytest.raises(QuestError, match=r"^puzzle 2: 'answer' must be a non-empty string$"):
+        parse_quest(data)
+
+
+@pytest.mark.parametrize("kind", ["envelope", "text"])
+@pytest.mark.parametrize("table", [{}, {SECRET: SECRET}, SECRET])
+def test_envelope_has_no_parameter_table(kind: str, table: object) -> None:
+    with pytest.raises(QuestError) as caught:
+        parse_quest(with_envelope(kind=kind, envelope=table))
+
+    assert str(caught.value) == "puzzle 2: kind 'envelope' has no parameter table"
+
+
+def test_envelope_must_be_the_last_puzzle() -> None:
+    data = with_envelope()
+
+    with pytest.raises(QuestError) as caught:
+        parse_quest(data | {"puzzle": data["puzzle"][::-1]})
+
+    assert str(caught.value) == "puzzle 1: kind 'envelope' is allowed only for the last puzzle"
+
+
+def test_quest_has_at_most_one_envelope() -> None:
+    data = with_envelope()
+
+    with pytest.raises(QuestError) as caught:
+        parse_quest(data | {"puzzle": data["puzzle"][1:] * 2})
+
+    assert str(caught.value) == "quest: at most one puzzle can have kind 'envelope'"
 
 
 def with_answer(answer: str) -> dict[str, Any]:
@@ -140,9 +285,7 @@ def test_answer_with_other_characters_is_rejected(answer: str) -> None:
     with pytest.raises(QuestError) as caught:
         parse_quest(with_answer(answer))
 
-    assert str(caught.value) == (
-        "puzzle 2: 'answer' can hold only Latin letters, Russian letters, digits 0-9 and spaces"
-    )
+    assert str(caught.value) == f"puzzle 2: {ANSWER_RULE}"
 
 
 @pytest.mark.parametrize("answer", ["cтол", "стoл", "два cлова", "Ёx", "a1б"])

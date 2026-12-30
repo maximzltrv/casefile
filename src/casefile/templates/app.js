@@ -441,28 +441,41 @@ function createOrderWidget({ items }) {
   };
 }
 
+// The drawing comes from the template: its copy keeps the SVG namespace.
+function createEnvelopeWidget() {
+  const [drawing] = document.getElementById("envelope").children;
+  return { nodes: [drawing.cloneNode(true)] };
+}
+
 const WIDGETS = {
   cipher: createCipherWidget,
   logic: createLogicWidget,
   lock: createLockWidget,
   melody: createMelodyWidget,
   order: createOrderWidget,
+  envelope: createEnvelopeWidget,
 };
 
 // Page wiring.
 
 const SUCCESS_MILLISECONDS = 1200;
 const TILT_MILLISECONDS = 1000;
+// In characters. A longer quest name does not fit beside the mascot on a phone.
+const LONG_TITLE = 36;
 
 async function startQuest() {
   const mascot = document.getElementById("mascot");
   const reaction = document.getElementById("reaction");
   const finale = document.getElementById("finale");
+  const stamps = document.getElementById("stamps");
   const paws = document.getElementById("paws");
   const card = document.getElementById("card");
   const step = document.getElementById("step");
+  const questTitle = document.getElementById("quest-title");
+  const finalLabel = document.getElementById("final-label");
   const stageTitle = document.getElementById("stage-title");
   const stageText = document.getElementById("stage-text");
+  const signature = document.getElementById("signature");
   const widgetBox = document.getElementById("widget");
   const form = document.getElementById("answer-form");
   const answerField = document.getElementById("answer-field");
@@ -472,6 +485,9 @@ async function startQuest() {
   const result = document.getElementById("result");
   const hintButton = document.getElementById("hint-button");
   const hint = document.getElementById("hint");
+  const keep = document.getElementById("keep");
+  const printButton = document.getElementById("print-button");
+  const printHelp = document.getElementById("print-help");
   const restart = document.getElementById("restart");
   const restartButton = document.getElementById("restart-button");
   const restartConfirm = document.getElementById("restart-confirm");
@@ -516,6 +532,19 @@ async function startQuest() {
     message.className = state;
   }
 
+  // An absent line leaves no empty row.
+  function showLine(line, text) {
+    line.textContent = text ?? "";
+    line.hidden = text === undefined;
+  }
+
+  // A puzzle has no stamp, so it shows none of the drawings.
+  function showStamp(name) {
+    Array.from(stamps.children).forEach((drawing) => {
+      drawing.hidden = drawing.id !== `stamp-${name}`;
+    });
+  }
+
   function toggleHint(open) {
     hint.hidden = !open;
     hintButton.setAttribute("aria-expanded", String(open));
@@ -533,14 +562,18 @@ async function startQuest() {
       : { nodes: [] };
     readAnswer = widget.readAnswer ?? (() => input.value);
 
+    card.className = isFinal ? "invitation" : "";
     showMascot("");
     // The large drawing replaces the small one.
     mascot.hidden = isFinal;
     finale.hidden = !isFinal;
     showPaws();
     step.textContent = isFinal ? "" : `Загадка ${solved.length + 1} из ${payload.stages.length}`;
+    showLine(finalLabel, content.label);
     stageTitle.textContent = content.title;
     stageText.textContent = content.text;
+    showLine(signature, content.signature);
+    showStamp(content.stamp);
     widgetBox.replaceChildren(...widget.nodes);
     form.hidden = isFinal;
     answerField.hidden = Boolean(widget.readAnswer);
@@ -548,11 +581,26 @@ async function startQuest() {
     showMessage("");
     // No answer comes after the final message, so the row would be a blank band.
     result.hidden = isFinal;
+    keep.hidden = !isFinal;
+    printHelp.className = "";
     hint.textContent = content.hint ?? "";
     hintButton.hidden = content.hint === undefined;
     toggleHint(false);
     restart.hidden = solved.length === 0;
     toggleRestart(false);
+  }
+
+  // The browser makes the PDF. Some browsers inside messengers have no print function,
+  // and others ignore the call, so the help line is always there. After a failure it is
+  // the result: a new text node makes a screen reader announce it.
+  function printInvitation() {
+    try {
+      globalThis.print();
+      printHelp.className = "";
+    } catch {
+      printHelp.textContent = printHelp.textContent;
+      printHelp.className = "failed";
+    }
   }
 
   // The input becomes read-only, not disabled: a disabled input loses focus
@@ -602,7 +650,6 @@ async function startQuest() {
       showMascot("happy");
       showPaws();
       await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
-      card.className = "";
       showStage(content);
       stageTitle.focus();
     } catch {
@@ -647,6 +694,7 @@ async function startQuest() {
     event.preventDefault();
     return button.disabled ? undefined : checkAnswer();
   });
+  printButton.addEventListener("click", printInvitation);
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
@@ -666,7 +714,8 @@ async function startQuest() {
 
   createPaws();
   document.title = payload.title;
-  document.getElementById("quest-title").textContent = payload.title;
+  questTitle.textContent = payload.title;
+  questTitle.className = Array.from(payload.title).length > LONG_TITLE ? "long" : "";
   setBusy(true);
   showStage(await restoreProgress());
   // This also clears a busy state that a reload restored.

@@ -1,5 +1,5 @@
-# Synthetic example with one puzzle of each kind. Keep a real quest definition
-# out of version control.
+# Synthetic example with the puzzle kinds and an invitation at the end. Keep a
+# real quest definition out of version control.
 title = "Дело о новогоднем ключе"
 
 [[puzzle]]
@@ -95,6 +95,7 @@ items = [
 ]
 
 [[puzzle]]
+kind = "envelope"
 title = "Конверт"
 text = """
 Последнего ключа нет на этой странице. Он напечатан на листке в конверте.
@@ -104,7 +105,13 @@ hint = "Регистр букв и лишние пробелы не важны."
 answer = "якорь мармелад телескоп овраг"
 
 [final]
+label = "Приглашение"
 title = "Дело закрыто"
 text = """
 Ключ нашёлся, и часы снова идут.
-Это пример финального сообщения."""
+
+Снеговик, Лиса и Заяц зовут вас на праздник у старых часов. Будут огни, чай и восемь колокольчиков.
+
+Это пример приглашения."""
+signature = "Снегирь, хранитель часов"
+stamp = "star"

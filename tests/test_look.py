@@ -72,7 +72,9 @@ def test_drawings_are_hidden_from_assistive_technology(example: Page) -> None:
 def test_page_has_only_its_own_buttons(example: Page) -> None:
     buttons = [e.attrs["id"] for e in example.elements if e.tag == "button"]
 
-    assert buttons == ["submit", "hint-button", "restart-button", "restart-yes", "restart-no"]
+    assert buttons == [
+        "submit", "hint-button", "print-button", "restart-button", "restart-yes", "restart-no",
+    ]  # fmt: skip
 
 
 def test_page_needs_no_namespace_no_address_and_no_inline_style(html: str, example: Page) -> None:

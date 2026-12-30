@@ -17,6 +17,7 @@ from casefile.kinds import holds_letters, shift_letters, shuffle_items
 from casefile.loader import QuestError, load_quest, parse_quest
 from casefile.model import (
     CipherWidget,
+    EnvelopeWidget,
     LockWidget,
     LogicWidget,
     MelodyWidget,
@@ -172,7 +173,7 @@ def test_parameters_at_the_limits_are_valid(kind: str, parameters: dict[str, Any
 @pytest.mark.parametrize("kind", [SECRET, "Lock", "", 1, ["lock"], {"lock": 1}])
 def test_unknown_kind(kind: object) -> None:
     assert error_of(puzzle_table("text") | {"kind": kind}) == (
-        "puzzle 2: 'kind' must be one of: text, cipher, logic, lock, melody, order"
+        "puzzle 2: 'kind' must be one of: text, cipher, logic, lock, melody, order, envelope"
     )
 
 
@@ -403,11 +404,12 @@ def test_example_ends_with_a_strong_answer() -> None:
     quest = load_quest(EXAMPLE)
     *_, last = quest.puzzles
     words = set(normalize_answer(last.answer).split())
-    texts = [quest.title, quest.final.title, quest.final.text]
+    final = quest.final
+    texts = [quest.title, final.title, final.text, final.label or "", final.signature or ""]
     for puzzle in quest.puzzles:
         texts += [puzzle.title, puzzle.text, puzzle.hint or "", repr(asdict(puzzle)["widget"])]
 
-    assert last.widget is None
+    assert isinstance(last.widget, EnvelopeWidget)
     assert len(words) >= 4
     assert words.isdisjoint(normalize_answer(" ".join(texts)).split())
 
@@ -469,7 +471,7 @@ def test_browser_decrypts_a_quest_with_every_kind(run_app: RunApp) -> None:
 
     contents = [json.loads(json.dumps(content_to_json(puzzle))) for puzzle in quest.puzzles]
     assert [page.payload["first"], *results[:-1]] == contents
-    assert results[-1] == {"kind": "final", "title": "ф", "text": "ф"}
+    assert results[-1] == {"kind": "final", "title": "ф", "text": "ф", "stamp": "star"}
 
 
 def test_content_has_one_form_for_every_kind() -> None:

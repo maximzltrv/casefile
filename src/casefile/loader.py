@@ -21,7 +21,9 @@ from casefile.kinds import (
     shuffle_items,
 )
 from casefile.model import (
+    STAMPS,
     CipherWidget,
+    EnvelopeWidget,
     FinalMessage,
     LockSymbol,
     LockWidget,
@@ -48,6 +50,13 @@ _MAX_GRID_LABEL = 24
 _MAX_GLYPH = 12
 _MAX_WRITTEN_GLYPH = 3
 _MAX_BELL_LABEL = 4
+_MAX_FINAL_LABEL = 40
+_MAX_SIGNATURE = 60
+
+# The answer of an envelope puzzle is the only one that keeps the final message
+# private, so it must be a phrase.
+_MIN_ENVELOPE_WORDS = 4
+_MIN_ENVELOPE_WORD = 3
 
 # They select the text form or the emoji form of a character and are invisible.
 _VARIATION_SELECTORS = re.compile("[\ufe0e\ufe0f]")
@@ -88,21 +97,33 @@ def parse_quest(data: Mapping[str, object]) -> Quest:
     _check_keys(data, ("title", "puzzle", "final"), "quest")
     title = _text(data, "title", "quest")
 
-    puzzles = data.get("puzzle")
-    if not isinstance(puzzles, list) or not puzzles:
+    tables = data.get("puzzle")
+    if not isinstance(tables, list) or not tables:
         raise QuestError("quest: at least one [[puzzle]] table is required")
-
-    return Quest(
-        title=title,
-        puzzles=tuple(
-            _parse_puzzle(puzzle, f"puzzle {number}")
-            for number, puzzle in enumerate(puzzles, start=1)
-        ),
-        final=_parse_final(data.get("final")),
+    puzzles = tuple(
+        _parse_puzzle(table, f"puzzle {number}") for number, table in enumerate(tables, start=1)
     )
+    _check_envelope_place(puzzles)
+    return Quest(title=title, puzzles=puzzles, final=_parse_final(data.get("final")))
+
+
+def _check_envelope_place(puzzles: tuple[Puzzle, ...]) -> None:
+    numbers = [
+        number
+        for number, puzzle in enumerate(puzzles, start=1)
+        if isinstance(puzzle.widget, EnvelopeWidget)
+    ]
+    if len(numbers) > 1:
+        raise QuestError("quest: at most one puzzle can have kind 'envelope'")
+    if numbers and numbers != [len(puzzles)]:
+        raise QuestError(
+            f"puzzle {numbers[0]}: kind 'envelope' is allowed only for the last puzzle"
+        )
 
 
 def _parse_puzzle(data: object, where: str) -> Puzzle:
+    if isinstance(data, dict) and "envelope" in data:
+        raise QuestError(f"{where}: kind 'envelope' has no parameter table")
     table = _table(data, ("title", "text", "kind", "hint", "answer", *_WIDGET_PARSERS), where)
     title = _text(table, "title", where)
     text = _text(table, "text", where)
@@ -116,19 +137,24 @@ def _parse_puzzle(data: object, where: str) -> Puzzle:
     else:
         answer = derived_answer
     _check_answer(answer, where)
+    if isinstance(widget, EnvelopeWidget):
+        _check_envelope_answer(answer, where)
     return Puzzle(title=title, text=text, answer=answer, hint=hint, widget=widget)
 
 
 def _parse_widget(table: Mapping[str, object], where: str) -> tuple[Widget | None, str | None]:
     """Return the widget and, if its parameters define the answer, the answer."""
     kind = table.get("kind", "text")
-    if not isinstance(kind, str) or kind not in ("text", *_WIDGET_PARSERS):
-        raise QuestError(f"{where}: 'kind' must be one of: text, {', '.join(_WIDGET_PARSERS)}")
+    kinds = ("text", *_WIDGET_PARSERS, "envelope")
+    if not isinstance(kind, str) or kind not in kinds:
+        raise QuestError(f"{where}: 'kind' must be one of: {', '.join(kinds)}")
     for name in _WIDGET_PARSERS:
         if name in table and name != kind:
             raise QuestError(f"{where}: the table '{name}' needs kind '{name}'")
     if kind == "text":
         return None, None
+    if kind == "envelope":
+        return EnvelopeWidget(), None
     if kind not in table:
         raise QuestError(f"{where}: kind '{kind}' needs a [puzzle.{kind}] table")
     return _WIDGET_PARSERS[kind](table[kind], f"{where}, {kind}")
@@ -265,9 +291,33 @@ def _check_answer(answer: str, where: str) -> None:
         raise QuestError(f"{where}: 'answer' mixes Latin and Cyrillic letters in one word")
 
 
+def _check_envelope_answer(answer: str, where: str) -> None:
+    # The key derivation sees the normalized words, so compare these.
+    words = normalize_answer(answer).split()
+    if len(words) < _MIN_ENVELOPE_WORDS:
+        raise QuestError(
+            f"{where}: 'answer' for kind 'envelope' must have at least {_MIN_ENVELOPE_WORDS} words"
+        )
+    if any(len(word) < _MIN_ENVELOPE_WORD for word in words):
+        raise QuestError(
+            f"{where}: every word of 'answer' for kind 'envelope'"
+            f" must have at least {_MIN_ENVELOPE_WORD} characters"
+        )
+    if len(set(words)) < len(words):
+        raise QuestError(f"{where}: 'answer' for kind 'envelope' must not repeat a word")
+
+
 def _parse_final(data: object) -> FinalMessage:
-    table = _table(data, ("title", "text"), "final")
-    return FinalMessage(title=_text(table, "title", "final"), text=_text(table, "text", "final"))
+    where = "final"
+    table = _table(data, ("title", "text", "label", "signature", "stamp"), where)
+    title = _text(table, "title", where)
+    text = _text(table, "text", where)
+    label = _short_text(table, "label", where, _MAX_FINAL_LABEL)
+    signature = _short_text(table, "signature", where, _MAX_SIGNATURE)
+    stamp = table.get("stamp", STAMPS[0])
+    if not isinstance(stamp, str) or stamp not in STAMPS:
+        raise QuestError(f"{where}: 'stamp' must be one of: {', '.join(STAMPS)}")
+    return FinalMessage(title=title, text=text, label=label, signature=signature, stamp=stamp)
 
 
 def _table(data: object, allowed: tuple[str, ...], where: str) -> Mapping[str, object]:
@@ -286,6 +336,16 @@ def _text(table: Mapping[str, object], key: str, where: str) -> str:
     value = table.get(key)
     if not _is_text(value):
         raise QuestError(f"{where}: '{key}' must be a non-empty string")
+    return value
+
+
+def _short_text(table: Mapping[str, object], key: str, where: str, longest: int) -> str | None:
+    """Return an optional string of at most ``longest`` characters."""
+    if key not in table:
+        return None
+    value = _text(table, key, where)
+    if len(value) > longest:
+        raise QuestError(f"{where}: '{key}' can hold at most {longest} characters")
     return value
 
 

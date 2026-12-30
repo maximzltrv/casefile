@@ -10,6 +10,9 @@ combination) never enter the model; only ``Puzzle.answer`` is secret.
 from dataclasses import dataclass
 from typing import ClassVar
 
+# ``templates/index.html`` holds one drawing for each name.
+STAMPS = ("star", "heart", "plane")
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class CipherWidget:
@@ -63,7 +66,14 @@ class OrderWidget:
     items: tuple[str, ...]
 
 
-Widget = CipherWidget | LogicWidget | LockWidget | MelodyWidget | OrderWidget
+@dataclass(frozen=True, slots=True, repr=False)
+class EnvelopeWidget:
+    """A drawing of the envelope that holds the answer on paper."""
+
+    kind: ClassVar[str] = "envelope"
+
+
+Widget = CipherWidget | LogicWidget | LockWidget | MelodyWidget | OrderWidget | EnvelopeWidget
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -82,10 +92,17 @@ class Puzzle:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class FinalMessage:
-    """The message that the player reaches after the last puzzle."""
+    """The invitation that the player reaches after the last puzzle.
+
+    ``label`` is a short line above the title and ``signature`` a line under the
+    text. ``stamp`` names one of the drawings in ``STAMPS``.
+    """
 
     title: str
     text: str
+    label: str | None = None
+    signature: str | None = None
+    stamp: str = "star"
 
 
 @dataclass(frozen=True, slots=True, repr=False)

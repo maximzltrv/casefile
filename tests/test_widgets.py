@@ -81,6 +81,7 @@ class Session:
     successes: list[State]
     storage: dict[str, str]
     audio: dict[str, Any]
+    prints: list[State]
 
 
 @pytest.fixture(scope="session")
