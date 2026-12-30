@@ -63,12 +63,16 @@ Add exactly one of these parameters:
   the word. One word of 3 to 16 letters, only Latin or only Russian. It cannot hold
   `ё` or consist of only the first letter of the alphabet. The message must hold a
   letter of the same alphabet. Letters of the other alphabet stay readable. The build
-  rejects a key that does not change the message.
+  rejects a key that does not change the message. If the key holds the first letter
+  of the alphabet, the message letters that meet it stay unchanged.
 
 The page does not show the key word or its length, so the text of the puzzle must
 lead to the word. For example, the text mentions an object and says that its name is
 the key. Use the form of the word that the player will type. The key field ignores
 case and reads `ё` as `е`.
+
+A cipher is a puzzle, not encryption. Write nothing private in the `message` of the
+first puzzle, see [What the page protects](#what-the-page-protects).
 
 **`logic`**
 
@@ -170,7 +174,9 @@ question:
 
 The PDF then has two pages: the invitation and the passes. The choice takes room on
 the first page, so the text fits if it has at most 700 characters and takes at most 13
-printed lines.
+printed lines. Some browsers add their own print margins. There long own variants (30
+and 40 characters), a long `label` or a long `signature` lower the limit of 13 lines.
+Print the real page once from the device that the player will use.
 
 The choice stays in the browser of the player, together with the answers. The page
 sends it nowhere, so ask the player for the PDF or for a screenshot. Other pages on the
@@ -213,6 +219,9 @@ stay private, do one of these:
 - The title of the quest and the first puzzle are readable in the page source.
   This includes the hint and what the widget shows, but not `message`, `shift`,
   `key`, `combination`, `notes` or the correct order.
+- Anyone can decode the `message` of a `cipher` in the first puzzle without the
+  answer, with `shift` or with `key`. The page source holds the encrypted text, and
+  these classical ciphers are easy to break.
 - The other puzzles and the final message are encrypted with keys derived from
   the answers.
 - Anyone with the page can try answers offline, one stage at a time. Stage 1
