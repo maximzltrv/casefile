@@ -97,11 +97,15 @@ def test_page_metadata(page: Page) -> None:
 
 
 def test_page_loads_no_resource(page: Page) -> None:
+    names = {
+        "src", "href", "xlink:href", "action", "srcset", "data",
+        "poster", "formaction", "background", "ping",
+    }  # fmt: skip
     references = [
         (element.tag, value)
         for element in page.elements
         for name, value in element.attrs.items()
-        if name in {"src", "href", "xlink:href", "action", "srcset", "data"}
+        if name in names
     ]
     symbols = {f"#{element.attrs['id']}" for element in page.elements if element.tag == "symbol"}
 

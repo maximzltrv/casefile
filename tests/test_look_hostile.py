@@ -41,6 +41,11 @@ def test_no_attribute_can_load_a_resource(example: Page) -> None:
 
     assert not loaders & {element.tag for element in example.elements}
     for element in example.elements:
+        if any(outer.tag == "svg" for outer in ancestors(example, element)):
+            # The parser gives tag names in lower case. `set` and `animate...` can
+            # change a reference while the page is open.
+            assert element.tag not in {"foreignobject", "script", "set"}
+            assert not element.tag.startswith("animate")
         for name, value in element.attrs.items():
             assert "url(" not in (value or "").lower(), (element.tag, name)
             assert not (value or "").strip().startswith("//"), (element.tag, name)
