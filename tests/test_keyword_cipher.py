@@ -284,6 +284,24 @@ def test_wrong_answer_keeps_the_decoded_text(run_app: RunApp, page: Page) -> Non
     assert MESSAGE in state["widget"]
 
 
+def test_locked_cipher_shows_its_field_only_after_the_first_answer(run_app: RunApp) -> None:
+    data = definition(message=MESSAGE, key=KEY)
+    data["puzzle"].insert(0, {"title": "Дверь", "text": "т", "answer": "ключ"})
+    html = render_page(parse_quest(data), iterations=FAST_ITERATIONS)
+    # The ciphertext of a locked stage is a secret as well: the key word is easy to guess.
+    assert CIPHERTEXT not in html
+    assert '"keyed"' not in html
+
+    door, *_, opened, decoded = states(
+        run_app, parse_page(html), ("type", "ключ"), ("submit",), ("keyword", KEY)
+    )
+
+    assert door["keyword"] is None
+    assert opened["keyword"] is not None
+    assert CIPHERTEXT in opened["widget"]
+    assert MESSAGE in decoded["widget"]
+
+
 # The example.
 
 

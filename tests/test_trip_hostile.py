@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -113,3 +114,35 @@ def test_field_for_an_own_variant_takes_the_focus(run_app: RunApp, page: Page) -
     # The harness describes a field without an id by its (empty) text.
     assert opened["focused"] == ""
     assert option["focused"] == "Перу"
+
+
+@pytest.fixture(scope="module")
+def intro_page() -> Page:
+    trip = replace(TRIP, intro_title="Записка", intro="Пора в дорогу.")
+    quest = Quest("Квест", (Puzzle("Дверь", "Где он?", "ключ"),), FinalMessage("Ф", "т", trip=trip))
+    return parse_page(render_page(quest, iterations=FAST_ITERATIONS))
+
+
+def test_change_that_stops_on_the_intro_keeps_the_old_choice(
+    run_app: RunApp, intro_page: Page
+) -> None:
+    old = {"country": "Остров", "month": 12, "style": "Горы"}
+
+    left = ask(run_app, intro_page, CHANGE, ("click", "Перу"), BACK, trip=old)
+    assert left["states"][-1]["title"] == "Записка"
+    request = intro_page.as_request()
+    (reloaded,) = run_app("drive", **request, actions=(), storage=left["storage"])["states"]
+
+    assert saved_trip(left, intro_page) == old
+    assert (reloaded["title"], reloaded["choice"][0]) == ("Ф", ["Страна", "Остров"])
+
+
+def test_change_through_the_intro_keeps_the_other_present_choices(
+    run_app: RunApp, intro_page: Page
+) -> None:
+    old = {"country": "Остров", "month": 12, "style": "Озеро"}
+    actions = (CHANGE, ("click", "Перу"), BACK, NEXT, NEXT, NEXT, DONE)
+
+    result = ask(run_app, intro_page, *actions, trip=old)
+
+    assert saved_trip(result, intro_page) == old | {"country": "Перу"}
