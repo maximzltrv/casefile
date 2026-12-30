@@ -106,6 +106,7 @@ The page shows the `[final]` table as an invitation card:
 - `signature`: a line under the text, at most 60 characters long. Optional.
 - `stamp`: the drawing on the stamp, one of `star`, `heart` and `plane`. The
   default is `star`.
+- `trip`: a table with the options of a trip. Optional, see below.
 
 The "Сохранить PDF" button under the card opens the print window of the browser.
 There the player selects a printer or saves a PDF file. Only the card prints, on
@@ -118,6 +119,35 @@ The browsers inside messengers and other apps often have no print window, and th
 button then does nothing. A line under the button tells the player to make a
 screenshot or to open the link in Safari or Chrome. The saved progress does not
 move to that browser, so the player enters the answers again there.
+
+### Trip
+
+With a `[final.trip]` table the player chooses a trip before the invitation opens.
+The page asks three questions, one per screen:
+
+1. "Куда летим?": one of `countries` or an own variant of at most 30 characters.
+2. "Когда?": one month of `year`.
+3. "Как отдыхаем?": one of `styles` or an own variant of at most 40 characters.
+
+An own variant must hold a letter or a digit. Then the invitation shows the choice
+under the text, and one souvenir boarding pass per passenger follows. Each pass says
+that it is not a travel document. The "Изменить выбор" button opens the questions
+again with the present choice.
+
+All keys of the table are required:
+
+- `year`: an integer from 2026 to 2100.
+- `countries`: 2 to 6 different strings, at most 30 characters long.
+- `styles`: 2 to 6 different strings, at most 40 characters long.
+- `origin`: the departure city on the passes, at most 30 characters long.
+- `passengers`: 1 or 2 names, at most 30 characters long.
+
+The PDF then has two pages: the invitation and the passes. The choice takes room on
+the first page, so the text fits if it has at most 700 characters and takes at most 14
+printed lines.
+
+The choice stays in the browser of the player, together with the answers. The page
+sends it nowhere, so ask the player for the PDF or for a screenshot.
 
 ### Answers
 
@@ -136,7 +166,9 @@ first unsolved puzzle. A rebuilt quest starts from the beginning, because the
 store belongs to one build and one page address. When the player opens the new
 build at the same address, the page deletes the answers of the older builds. The
 "Начать заново" button deletes the answers of the current build and of any older
-one. If the browser blocks the storage, the progress lasts until the page closes.
+one. The page stores the choice of a trip in the same place and by the same rules. A
+reload before the last question is answered returns to the first question.
+If the browser blocks the storage, the progress lasts until the page closes.
 
 Every page on the same origin (scheme, host and port) can read the stored
 answers, including the last one. With all answers, that page can also open the
