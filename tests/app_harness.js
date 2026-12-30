@@ -77,6 +77,17 @@ class FakeElement {
     }
   }
 
+  cloneNode(deep) {
+    if (deep !== true) {
+      throw new Error("a shallow copy loses the drawing");
+    }
+    const copy = new FakeElement(this.tag, this.attributes);
+    copy.append(
+      ...this.children.map((child) => (child instanceof FakeElement ? child.cloneNode(true) : child)),
+    );
+    return copy;
+  }
+
   detach(node) {
     this.children = this.children.filter((child) => child !== node);
     node.parent = null;
@@ -189,6 +200,7 @@ function snapshot() {
 function fullSnapshot() {
   const visible = [...descendants(document.root)].filter(isVisible);
   const inWidget = [...descendants(byId("widget"))];
+  const mascot = byId("mascot");
   return {
     ...snapshot(),
     step: byId("step").textContent,
@@ -196,6 +208,9 @@ function fullSnapshot() {
     hintExpanded: byId("hint-button").attributes["aria-expanded"],
     messageState: byId("message").className,
     cardState: byId("card").className,
+    mascot: isVisible(mascot) ? mascot.className : null,
+    finale: isVisible(byId("finale")),
+    paws: byId("paws").children.map((paw) => paw.className),
     fieldVisible: isVisible(byId("answer")),
     buttons: visible
       .filter((node) => node.tag === "button")
@@ -319,7 +334,8 @@ function installAudio(mode) {
 }
 
 // Loads the page from `path`. The wait after a correct answer ends at once;
-// `successes` gets the state during that wait.
+// `successes` gets the state during that wait. The timer that ends the tilt of the
+// mascot stays in `timers` until the "wait" action or that wait, which is longer.
 function loadPage({ script, elements, storage = {}, audio = "missing", ...options }) {
   fakeDocument(elements);
   globalThis.location = { pathname: options.path ?? "/quest/" };
@@ -339,11 +355,28 @@ function loadPage({ script, elements, storage = {}, audio = "missing", ...option
     items: installStorage(storage, options.brokenStorage ?? []),
     audio: installAudio(audio),
     successes: [],
+    timers: new Map(),
+    fireTimers() {
+      const callbacks = [...page.timers.values()];
+      page.timers.clear();
+      callbacks.forEach((callback) => callback());
+    },
   };
-  globalThis.setTimeout = (callback) => {
-    page.successes.push(fullSnapshot());
-    setImmediate(callback);
+  let lastTimer = 0;
+  globalThis.setTimeout = (callback, delay) => {
+    lastTimer += 1;
+    if (delay === TILT_MILLISECONDS) {
+      page.timers.set(lastTimer, callback);
+    } else if (delay === SUCCESS_MILLISECONDS) {
+      page.fireTimers();
+      page.successes.push(fullSnapshot());
+      setImmediate(callback);
+    } else {
+      throw new Error(`unexpected delay ${delay}`);
+    }
+    return lastTimer;
   };
+  globalThis.clearTimeout = (timer) => page.timers.delete(timer);
   // The value of the script is the promise of startQuest().
   page.started = vm.runInThisContext(script);
   return page;
@@ -388,8 +421,8 @@ const commands = {
   },
 
   // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME],
-  // ["slide", VALUE], ["focus", ID] or ["store", JSON] (another tab adds these
-  // items to the storage). Returns the state after the start and after each action.
+  // ["slide", VALUE], ["focus", ID], ["wait"] (the pending timers fire) or
+  // ["store", JSON] (another tab adds these items to the storage). Returns the state after the start and after each action.
   // A click on the submit button submits the form. If `clickWhileChecking` is set,
   // the player clicks that button during each decryption.
   async drive({ actions, clickWhileChecking, ...request }) {
@@ -411,6 +444,8 @@ const commands = {
         byId("answer").value = argument;
       } else if (action === "focus") {
         byId(argument).focus();
+      } else if (action === "wait") {
+        page.fireTimers();
       } else if (action === "store") {
         Object.entries(JSON.parse(argument)).forEach(([key, value]) => page.items.set(key, value));
       } else {

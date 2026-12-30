@@ -98,13 +98,16 @@ def test_page_metadata(page: Page) -> None:
 
 def test_page_loads_no_resource(page: Page) -> None:
     references = [
-        value
+        (element.tag, value)
         for element in page.elements
         for name, value in element.attrs.items()
-        if name in {"src", "href", "action", "srcset", "data"}
+        if name in {"src", "href", "xlink:href", "action", "srcset", "data"}
     ]
+    symbols = {f"#{element.attrs['id']}" for element in page.elements if element.tag == "symbol"}
 
-    assert references == ["data:,"]
+    # A drawing refers to a symbol of the same page.
+    assert {value for tag, value in references if tag == "use"} == symbols
+    assert [value for tag, value in references if tag != "use"] == ["data:,"]
     assert not re.search(r"url\(|@import", page.find("style").text)
 
 
@@ -161,15 +164,16 @@ def test_script_reaches_the_storage_in_one_place_only(page: Page) -> None:
 def test_reduced_motion_stops_every_animation(page: Page) -> None:
     style = page.find("style").text
     normal, reduced = style.split("@media (prefers-reduced-motion: reduce)")
-    animated = re.findall(r"([^{}]*){[^{}]*\banimation: ", normal)
 
-    assert [selector.split() for selector in animated] == [
-        [".snow::before,", ".snow::after"],
-        [".lamps"],
-        ["#card.solved"],
-    ]
+    assert "animation: " in normal
+    assert "!important" not in "".join(re.findall(r"(?:animation|transition)[^;]*;", normal))
     assert re.search(r"\.snow {\s*display: none;", reduced)
-    assert re.search(r"\.lamps,\s*#card\.solved {\s*animation: none;", reduced)
+    # The rule covers every element, so a new animation cannot escape it.
+    assert re.search(
+        r"\*,\s*\*::before,\s*\*::after {"
+        r"\s*animation: none !important;\s*transition: none !important;\s*}",
+        reduced,
+    )
 
 
 def test_every_control_is_large_enough_for_touch(page: Page) -> None:

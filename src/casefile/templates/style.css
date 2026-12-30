@@ -1,5 +1,5 @@
-/* Night sky, paper card, gold accents. System fonts and gradients only: the
-   page must not request any file. */
+/* A program window of the 2000s in a New Year night sky. System fonts, gradients
+   and inline drawings only: the page must not request any file. */
 
 :root {
   color-scheme: light;
@@ -11,6 +11,19 @@
   --line: #8f7a5c;
   --green: #1d5a3c;
   --red: #a3211c;
+  --silver: #e6eaf4;
+  --frame: #1c4fb8;
+  --coat: #c4561d;
+  /* The highlight of a gel button. It is bright only above the text, so that the
+     text keeps its contrast. */
+  --gel: linear-gradient(
+    rgb(255 255 255 / 55%),
+    rgb(255 255 255 / 18%) 24%,
+    rgb(255 255 255 / 10%) 50%,
+    transparent 50%,
+    rgb(0 0 0 / 14%)
+  );
+  --title-font: "Trebuchet MS", Tahoma, Verdana, sans-serif;
 }
 
 html {
@@ -22,7 +35,7 @@ body {
   min-height: 100vh;
   background: linear-gradient(var(--night), #1c3564);
   color: #eef3ff;
-  font: 1.125rem/1.5 system-ui, sans-serif;
+  font: 1rem/1.5 Verdana, Tahoma, "Trebuchet MS", sans-serif;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
 }
@@ -75,6 +88,68 @@ body {
   }
 }
 
+/* Four-point stars. They stay near the edges, away from the window. */
+.sparkle {
+  position: fixed;
+  top: 2.5rem;
+  right: 8%;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: #fff;
+  animation: sparkle 2.8s ease-in-out infinite alternate;
+}
+
+.sparkle:nth-of-type(2) {
+  top: 4.75rem;
+  right: 24%;
+  width: 1rem;
+  height: 1rem;
+  fill: var(--gold);
+  animation-delay: -0.9s;
+}
+
+.sparkle:nth-of-type(3) {
+  top: 2.75rem;
+  right: 46%;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: #a9ccff;
+  animation-delay: -1.7s;
+}
+
+.sparkle:nth-of-type(4) {
+  top: auto;
+  right: 4%;
+  bottom: 22%;
+  fill: var(--gold);
+  animation-delay: -2.3s;
+}
+
+.sparkle:nth-of-type(5) {
+  top: 45%;
+  right: auto;
+  left: 5%;
+  fill: #a9ccff;
+  animation-delay: -1.3s;
+}
+
+.sparkle:nth-of-type(6) {
+  top: auto;
+  right: auto;
+  bottom: 9%;
+  left: 4%;
+  width: 1rem;
+  height: 1rem;
+  animation-delay: -0.4s;
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+}
+
 .garland {
   position: relative;
   display: block;
@@ -120,24 +195,160 @@ main {
   box-sizing: border-box;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 0.5rem 0.75rem 2rem;
+  padding: 0.5rem 0.5rem 1rem;
+}
+
+/* The mascot looks over the top edge of the window: its head is behind the window
+   and its paws are in front of it. */
+
+#mascot {
+  position: relative;
+  width: 5.75rem;
+  margin: 0 0 -0.75rem 0.75rem;
+  line-height: 0;
+}
+
+#mascot svg {
+  display: block;
+  width: 100%;
+}
+
+.mascot-head {
+  transform-origin: 50% 85%;
+}
+
+#mascot .mascot-paws {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  /* The magnifying glass is outside the view box. */
+  overflow: visible;
+}
+
+.face-happy,
+.face-puzzled,
+.happy .face-calm,
+.puzzled .face-calm {
+  display: none;
+}
+
+.happy .face-happy,
+.puzzled .face-puzzled {
+  display: inline;
+}
+
+/* The script ends these states: after 1.2 s and after 1 s. */
+.happy .mascot-head {
+  animation: hop 0.4s ease-out 3;
+}
+
+.puzzled .mascot-head {
+  animation: tilt 1s ease-in-out;
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes tilt {
+  25%,
+  75% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* The window */
+
+#card {
+  position: relative;
+  z-index: 1;
+  border: 3px solid var(--frame);
+  border-top-color: #5f94f5;
+  border-left-color: #3f78e0;
+  border-radius: 0.625rem 0.625rem 0.25rem 0.25rem;
+  background: var(--paper);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
+  color: var(--ink);
+}
+
+#card.solved {
+  border-color: var(--gold);
+}
+
+/* A shadow that fades in. An animation of the shadow itself repaints. */
+#card::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow: 0 0 2.5rem 0.75rem var(--gold);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#card.solved::after {
+  animation: glow 1.2s ease-out;
+}
+
+@keyframes glow {
+  40% {
+    opacity: 1;
+  }
+}
+
+.title-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 0.5rem 0.5rem 0.75rem;
+  border-bottom: 1px solid #0c2f7a;
+  border-radius: 0.375rem 0.375rem 0 0;
+  /* The light part ends above the text, also when a long title makes the bar tall. */
+  background: linear-gradient(#6ea2ff, #2a63d4 8px, #1f52bd 60%, #17419c);
 }
 
 h1,
 h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--title-font);
   line-height: 1.25;
 }
 
 h1 {
-  margin: 0.5rem 0 1rem;
-  color: var(--gold);
-  font-size: 1.625rem;
-  text-align: center;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #fff;
+  font-size: 1.125rem;
+  text-shadow: 1px 1px 1px #0c2f7a;
+}
+
+.window-buttons {
+  flex: none;
+  width: 70px;
+  height: 22px;
+}
+
+.window-body {
+  padding: 1rem 0.875rem;
+  box-shadow: inset 0 2px 3px rgb(42 33 24 / 25%);
+}
+
+/* The title and, on the final message, the large drawing. With large text the
+   drawing moves to its own line. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
 }
 
 h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
   margin: 0 0 0.5rem;
+  color: #173f94;
   font-size: 1.375rem;
 }
 
@@ -145,30 +356,62 @@ h2:focus {
   outline: none;
 }
 
-#card {
-  padding: 1.25rem 1rem;
-  border-top: 4px solid var(--gold);
-  border-radius: 0.5rem;
-  background: var(--paper);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
-  color: var(--ink);
+#finale {
+  flex: none;
+  width: 7.5rem;
+  margin: 0 auto 0.5rem;
 }
 
-#card.solved {
-  box-shadow: 0 0 0 4px var(--gold);
-  animation: glow 1.2s ease-out;
+#finale svg {
+  display: block;
+  width: 100%;
 }
 
-@keyframes glow {
-  40% {
-    box-shadow: 0 0 2.5rem 0.75rem var(--gold);
-  }
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.75rem;
+  border-top: 1px solid #9aa6c0;
+  border-radius: 0 0 0.125rem 0.125rem;
+  background: linear-gradient(#fff, var(--silver) 20%, #cfd6e6);
 }
 
 #step {
-  margin: 0 0 0.25rem;
-  color: var(--muted);
-  font-size: 0.9375rem;
+  margin: 0;
+  color: #2c3a57;
+  font-size: 0.875rem;
+}
+
+#paws {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.paw {
+  width: 1.25rem;
+  height: 1.25rem;
+  overflow: visible;
+  fill: #fff;
+  stroke: #5b6a8a;
+  stroke-width: 1.5;
+}
+
+.paw.filled {
+  fill: var(--coat);
+  stroke: #6b3013;
+  animation: stamp 0.4s ease-out;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
 }
 
 #stage-text {
@@ -198,13 +441,23 @@ button {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  background: #fff;
+  border: 1px solid #7d8aa8;
+  border-radius: 0.625rem;
+  background: #cbd6ec;
+  background-image: var(--gel);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    0 2px 3px rgb(0 0 0 / 30%);
   color: var(--ink);
+  font-family: Tahoma, Verdana, "Trebuchet MS", sans-serif;
   cursor: pointer;
   /* No zoom on a double tap. */
   touch-action: manipulation;
+}
+
+button:active:enabled {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 60%);
+  transform: translateY(1px);
 }
 
 button:disabled {
@@ -221,24 +474,27 @@ button:disabled {
   min-height: 2.75rem;
   margin-top: 0.25rem;
   padding: 0.625rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
+  border: 2px inset #b9c2d6;
+  border-radius: 0.25rem;
   background: #fff;
   color: var(--ink);
 }
 
 #submit {
+  min-height: 3.25rem;
   margin-top: 0.75rem;
-  padding: 0.625rem;
-  border-color: var(--green);
-  background: var(--green);
+  padding: 0.625rem 0.25rem;
+  border-color: #0d3a24;
+  border-radius: 1.625rem;
+  background: #17633f;
+  background-image: var(--gel);
   color: #fff;
-  font-weight: 600;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 .secondary {
-  padding: 0.25rem 1rem;
-  background: transparent;
+  padding: 0.25rem 0.75rem;
 }
 
 #message {
@@ -265,7 +521,7 @@ button:disabled {
 }
 
 #restart {
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   text-align: center;
 }
 
@@ -273,7 +529,19 @@ button:disabled {
   padding: 0.25rem 1rem;
   border-color: #9db4dd;
   background: var(--night);
-  color: #eef3ff;
+  background-image: var(--gel);
+  color: #fff;
+}
+
+#restart-confirm {
+  padding: 0.75rem 0.5rem;
+  border: 2px outset #7f9ddb;
+  border-radius: 0.375rem;
+  background: #14264d;
+}
+
+#restart-question {
+  margin: 0 0 0.5rem;
 }
 
 /* The margins keep 12 px between the buttons, also when they wrap. */
@@ -284,12 +552,44 @@ button:disabled {
 #restart #restart-yes {
   border-color: #ffb4ab;
   background: var(--red);
+  background-image: var(--gel);
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 #restart :focus-visible {
   outline-color: var(--gold);
+}
+
+/* The box keeps the snow and the stars away from the text. */
+footer {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin: 0 auto 1.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px inset #7f9ddb;
+  background: #0a1329;
+  color: #c8d6f5;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+footer p {
+  margin: 0.25rem 0;
+}
+
+.counter {
+  display: inline-block;
+  padding: 0 0.25rem 0 0.375rem;
+  border: 1px solid #56688f;
+  background: #000;
+  color: #6dff8f;
+  font-family: "Courier New", monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.125rem;
 }
 
 .caption,
@@ -315,14 +615,16 @@ button:disabled {
   border-style: solid;
 }
 
+/* With large text the slider moves to its own line. */
 .shift {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
 
 .shift input {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
   height: 2.75rem;
   margin: 0;
@@ -384,6 +686,8 @@ th {
   min-width: 3.5rem;
   box-sizing: border-box;
   padding: 0.25rem;
+  /* Narrower than the font of the body, so that short names stay whole. */
+  font-family: var(--title-font);
   hyphens: auto;
 }
 
@@ -391,6 +695,9 @@ th {
   display: block;
   width: 100%;
   border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
   font-size: 1.25rem;
 }
 
@@ -436,9 +743,11 @@ th {
 
 /* Melody */
 
+/* Four bells in a row, or fewer with large text: five times 20% and the gaps never
+   fit. */
 .bells {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(2.75rem, 20%), 1fr));
   gap: 0.5rem;
 }
 
@@ -447,7 +756,8 @@ th {
   padding: 0.25rem 0.125rem;
   border-color: #a97b16;
   border-radius: 2rem 2rem 0.5rem 0.5rem;
-  background: linear-gradient(#ffe6a1, var(--gold));
+  background: linear-gradient(#fff6d8, #ffe08a 45%, var(--gold) 50%, #e0ab35);
+  font-family: var(--title-font);
   /* Four wide letters fit in one line from 320 px. */
   font-size: clamp(0.8125rem, 4vw, 1.125rem);
   font-weight: 600;
@@ -469,6 +779,7 @@ th {
 
 .order li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   padding: 0.375rem 0;
@@ -481,7 +792,7 @@ th {
 }
 
 .item {
-  flex: 1;
+  flex: 1 1 5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -489,8 +800,14 @@ th {
     display: none;
   }
 
-  .lamps,
-  #card.solved {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  button:active:enabled {
+    transform: none;
   }
 }

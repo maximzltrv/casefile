@@ -452,8 +452,12 @@ const WIDGETS = {
 // Page wiring.
 
 const SUCCESS_MILLISECONDS = 1200;
+const TILT_MILLISECONDS = 1000;
 
 async function startQuest() {
+  const mascot = document.getElementById("mascot");
+  const finale = document.getElementById("finale");
+  const paws = document.getElementById("paws");
   const card = document.getElementById("card");
   const step = document.getElementById("step");
   const stageTitle = document.getElementById("stage-title");
@@ -477,6 +481,30 @@ async function startQuest() {
   let store = null;
   let solved = [];
   let readAnswer = null;
+  let tiltTimer;
+
+  // The states are "happy", "puzzled" and "" (calm). The style sheet draws them.
+  function showMascot(state) {
+    clearTimeout(tiltTimer);
+    mascot.className = state;
+  }
+
+  function tiltMascot() {
+    showMascot("puzzled");
+    tiltTimer = setTimeout(() => showMascot(""), TILT_MILLISECONDS);
+  }
+
+  // The template holds one paw. Its copies keep the SVG namespace.
+  function createPaws() {
+    const [paw] = paws.children;
+    paws.replaceChildren(...payload.stages.map(() => paw.cloneNode(true)));
+  }
+
+  function showPaws() {
+    Array.from(paws.children).forEach((paw, index) => {
+      paw.setAttribute("class", index < solved.length ? "paw filled" : "paw");
+    });
+  }
 
   function showMessage(text, state = "") {
     message.textContent = text;
@@ -500,6 +528,11 @@ async function startQuest() {
       : { nodes: [] };
     readAnswer = widget.readAnswer ?? (() => input.value);
 
+    showMascot("");
+    // The large drawing replaces the small one.
+    mascot.hidden = isFinal;
+    finale.hidden = !isFinal;
+    showPaws();
     step.textContent = isFinal ? "" : `Загадка ${solved.length + 1} из ${payload.stages.length}`;
     stageTitle.textContent = content.title;
     stageText.textContent = content.text;
@@ -541,21 +574,26 @@ async function startQuest() {
     const answer = normalizeAnswer(entered);
     if (!answer) {
       showMessage("Неверно", "wrong");
+      tiltMascot();
       return;
     }
     setBusy(true);
     showMessage("Проверяем ответ…");
+    showMascot("");
     try {
       const answers = [...solved, answer];
       const content = await decryptStage(payload, answers);
       if (content === null) {
         showMessage("Неверно", "wrong");
+        tiltMascot();
         return;
       }
       solved = answers;
       store?.save(solved);
       showMessage("Верно!", "right");
       card.className = "solved";
+      showMascot("happy");
+      showPaws();
       await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
       card.className = "";
       showStage(content);
@@ -619,6 +657,7 @@ async function startQuest() {
     stageTitle.focus();
   });
 
+  createPaws();
   document.title = payload.title;
   document.getElementById("quest-title").textContent = payload.title;
   setBusy(true);
