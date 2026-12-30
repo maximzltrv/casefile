@@ -115,9 +115,9 @@ of two lines leaves room for fewer lines of text. A longer text continues on a
 second page. Before you publish the quest, play it to the end and check the PDF.
 
 The browsers inside messengers and other apps often have no print window, and the
-button then does nothing. A line under the button tells the player to open the
-link in the browser of the phone. The saved progress does not move to that
-browser, so the player enters the answers again.
+button then does nothing. A line under the button tells the player to make a
+screenshot or to open the link in Safari or Chrome. The saved progress does not
+move to that browser, so the player enters the answers again there.
 
 ### Answers
 
