@@ -978,7 +978,8 @@ dt {
   margin: 0.875rem 0 0;
 }
 
-/* The perforation is above the stub, or beside it where the pass has the room. */
+/* The perforation is above the stub, or beside it where the pass has the room. Paper has
+   it always: this width depends on the text size of the browser. */
 .stub {
   border-top: 3px dashed var(--line);
 }
@@ -999,7 +1000,7 @@ dt {
   );
 }
 
-@media (min-width: 36rem) {
+@media print, (min-width: 36rem) {
   .pass-body {
     display: flex;
   }

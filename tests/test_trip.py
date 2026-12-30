@@ -473,6 +473,14 @@ def test_passes_are_on_their_own_page(page: Page) -> None:
     assert re.search(r"^  \.pass {[^}]*break-inside: avoid;", paper, re.MULTILINE)
 
 
+def test_passes_on_paper_have_the_wide_layout(page: Page) -> None:
+    # The width in rem depends on the text size of the browser, the paper must not.
+    style, _ = styles(page)
+
+    (query,) = re.findall(r"^@media ([^{]+) {\n  \.pass-body {", style, re.MULTILINE)
+    assert [part.strip() for part in query.split(",")] == ["print", "(min-width: 36rem)"]
+
+
 def test_gap_between_the_buttons_under_the_card(page: Page) -> None:
     style, _ = styles(page)
     box = page.elements.index(page.find("div", **{"class": "keep-buttons"}))
