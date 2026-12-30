@@ -93,13 +93,13 @@ def test_every_stage_has_a_fresh_salt_and_nonce() -> None:
 
 
 def final_text_for_plaintext_size(size: int) -> str:
-    empty = json.dumps({"kind": "final", "title": "t", "text": ""})
+    empty = json.dumps({"kind": "final", "title": "t", "text": "", "stamp": "star"})
     return "x" * (size - len(empty))
 
 
 @pytest.mark.parametrize(
     ("plaintext_size", "padded_size"),
-    [(50, 1024), (1023, 1024), (1024, 1024), (1025, 2048), (2048, 2048), (2049, 3072)],
+    [(100, 1024), (1023, 1024), (1024, 1024), (1025, 2048), (2048, 2048), (2049, 3072)],
 )
 def test_ciphertext_shows_the_content_size_in_steps(plaintext_size: int, padded_size: int) -> None:
     text = final_text_for_plaintext_size(plaintext_size)
@@ -108,7 +108,8 @@ def test_ciphertext_shows_the_content_size_in_steps(plaintext_size: int, padded_
     (stage,) = encrypt_quest(quest, iterations=FAST_ITERATIONS)
 
     assert len(stage.ciphertext) == padded_size + 16
-    assert decrypt(stage, 1, NORMALIZED[:1]) == {"kind": "final", "title": "t", "text": text}
+    content = {"kind": "final", "title": "t", "text": text, "stamp": "star"}
+    assert decrypt(stage, 1, NORMALIZED[:1]) == content
 
 
 def test_production_iteration_count() -> None:

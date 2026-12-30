@@ -125,7 +125,7 @@ def test_text_state_stays_available_to_assistive_technology(example: Page) -> No
     headings = [e.tag for e in example.elements if re.fullmatch(r"h[1-6]", e.tag)]
     assert headings == ["h1", "h2"]
     live = [e.attrs["id"] for e in example.elements if {"role", "aria-live"} & e.attrs.keys()]
-    assert live == ["message", "restart-confirm"]
+    assert live == ["message", "print-help", "restart-confirm"]
 
 
 def test_decoration_takes_no_taps(example: Page) -> None:
@@ -204,7 +204,8 @@ def test_style_sheet_draws_the_face_of_the_state(example: Page) -> None:
 def test_style_sheet_hides_no_text(example: Page) -> None:
     # The fake page knows only the `hidden` attribute, so a rule could hide the step
     # or the result and no other test would fail.
-    for selector in ("#step", "#message", ".result", ".heading", ".progress", ".masthead", "h1"):
+    texts = ("#step", "#message", ".result", ".progress", ".masthead", "h1")
+    for selector in (*texts, "#final-label", "#signature", "#print-help"):
         assert not re.search(r"display: none|visibility|opacity|clip", rule(example, selector))
 
 
@@ -319,8 +320,8 @@ def test_style_sheet_hides_only_known_elements(example: Page) -> None:
     assert hidden == {
         "[hidden]", ".face-happy", ".face-puzzled", ".happy .face-calm", ".puzzled .face-calm",
         "#step:empty",
-        # Only with reduced motion.
-        ".snow",
+        # On paper; the snow also with reduced motion.
+        ".snow", ".garland", ".masthead", ".progress", "#keep", "#restart",
     }  # fmt: skip
 
 

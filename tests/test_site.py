@@ -131,7 +131,7 @@ def test_browser_does_not_restore_the_form(page: Page) -> None:
 
 
 def test_quest_text_keeps_its_spacing_and_wraps(page: Page) -> None:
-    rules = dict(re.findall(r"(\S+) {([^}]*)}", page.find("style").text))
+    rules = dict(re.findall(r"^(\S+) {([^}]*)}", page.find("style").text, re.MULTILINE))
 
     assert "overflow-wrap: anywhere;" in rules["body"]
     assert "white-space: pre-wrap;" in rules["#stage-text"]

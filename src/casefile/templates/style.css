@@ -6,6 +6,7 @@
   color-scheme: only light;
   --night: #0b1733;
   --gold: #f4c95d;
+  --old-gold: #82590a;
   --paper: #fbf4e4;
   --ink: #2a2118;
   --muted: #6b5a45;
@@ -150,6 +151,13 @@ h1 {
   /* Unlike `anywhere`, this keeps the longest word in the minimum width. */
   overflow-wrap: break-word;
   text-align: center;
+}
+
+/* A long name beside the mascot is a narrow column. On a phone this width does not fit
+   there, so the mascot moves to its own line. */
+h1.long {
+  flex-basis: 20rem;
+  font-size: 1.375rem;
 }
 
 /* The mascot looks over the top edge of the card: its head is behind the card
@@ -313,18 +321,7 @@ h1 {
   }
 }
 
-/* The title and, on the final message, the large drawing. With large text the
-   drawing moves to its own line. */
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.75rem;
-}
-
 h2 {
-  flex: 1 1 8rem;
-  min-width: 0;
   margin: 0 0 0.5rem;
   font-size: 1.375rem;
   /* The progress above the title comes into view with the title. */
@@ -333,17 +330,6 @@ h2 {
 
 h2:focus {
   outline: none;
-}
-
-#finale {
-  flex: none;
-  width: 7.5rem;
-  margin: 0 auto 0.5rem;
-}
-
-#finale svg {
-  display: block;
-  width: 100%;
 }
 
 #stage-text {
@@ -499,6 +485,115 @@ button:disabled {
 
 #restart :focus-visible {
   outline-color: var(--gold);
+}
+
+/* The final message is an invitation card with two gold frames. The text and the
+   signature are one block in the middle, as wide as its longest line. */
+
+#card.invitation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.75rem 1.375rem;
+  border: 4px solid var(--gold);
+  outline: 1px solid var(--old-gold);
+  outline-offset: -0.75rem;
+}
+
+#final-label {
+  margin: 0 0 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.invitation h2 {
+  margin-bottom: 0.75rem;
+  color: var(--old-gold);
+  font-size: 1.75rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The paws divide the title from the text. The DOM order stays: step, title, text. */
+.invitation > * {
+  order: 1;
+}
+
+.invitation > #final-label,
+.invitation > h2 {
+  order: 0;
+}
+
+.invitation .progress {
+  margin-bottom: 1rem;
+}
+
+/* The letters of this face are smaller than those of the system face at the same size. */
+.invitation #stage-text {
+  font: 1.25rem/1.5 Georgia, "Times New Roman", serif;
+}
+
+#signature {
+  margin: 0 0 1rem;
+  font: italic 1.125rem/1.4 Georgia, "Times New Roman", serif;
+  text-align: right;
+}
+
+/* With large text the stamp moves to its own line. */
+#finale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.guest {
+  display: block;
+  width: 7.5rem;
+}
+
+#stamps {
+  width: 5rem;
+  margin-bottom: 0.75rem;
+  transform: rotate(6deg);
+}
+
+#stamps svg {
+  display: block;
+  width: 100%;
+}
+
+#keep {
+  margin-top: 1.25rem;
+  text-align: center;
+}
+
+#print-button {
+  min-width: min(100%, 11.5rem);
+  padding: 0.625rem 0.75rem;
+  border-color: var(--gold);
+  background: var(--gold);
+  font-weight: 600;
+}
+
+#print-help {
+  margin: 0.625rem 0 0;
+  font-size: 0.9375rem;
+}
+
+#print-help.failed {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+#keep :focus-visible {
+  outline-color: #fff;
 }
 
 .caption,
@@ -697,6 +792,108 @@ th {
 
 .item {
   flex: 1 1 5rem;
+}
+
+/* Envelope */
+
+.envelope {
+  display: block;
+  width: 8.25rem;
+  margin: 0 auto;
+}
+
+/* Paper: only the card, on one A4 page. The page has no margin, because a browser prints
+   the address of the page there. The lengths follow the font size of this block and not
+   the text size of the phone. */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html {
+    font-size: 12pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body,
+  html {
+    background: #fff;
+  }
+
+  .snow,
+  .garland,
+  .masthead,
+  .progress,
+  #keep,
+  #restart {
+    display: none;
+  }
+
+  /* A long text continues on a second page. `clone` gives each page the space at the top
+     and a whole frame; the drawings follow the last lines. */
+  main {
+    max-width: none;
+    padding: 26mm 16mm 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  #card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  /* The card is in the middle of an A4 page. Its height follows the width that the
+     browser gives, so it also fits a Letter page or a page with added margins. */
+  #card.invitation {
+    box-sizing: border-box;
+    justify-content: center;
+    aspect-ratio: 1 / 1.37;
+    padding: 2rem 3rem;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .invitation #stage-text {
+    font-size: 1.125rem;
+    line-height: 1.45;
+    orphans: 3;
+    widows: 3;
+  }
+
+  #signature,
+  #finale {
+    break-before: avoid;
+    break-inside: avoid;
+  }
+
+  #final-label {
+    font-size: 1.125rem;
+  }
+
+  .invitation h2 {
+    margin-bottom: 1.5rem;
+    font-size: 2.25rem;
+  }
+
+  #signature {
+    margin: 0.5rem 0 2rem;
+  }
+
+  #finale {
+    gap: 2.5rem;
+  }
+
+  .guest {
+    width: 10rem;
+  }
+
+  #stamps {
+    width: 6.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

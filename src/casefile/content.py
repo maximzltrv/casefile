@@ -20,4 +20,10 @@ def content_to_json(content: Puzzle | FinalMessage) -> dict[str, object]:
             data["hint"] = content.hint
         if content.widget is not None:
             data["widget"] = {"kind": content.widget.kind, **asdict(content.widget)}
+        return data
+    if content.label is not None:
+        data["label"] = content.label
+    if content.signature is not None:
+        data["signature"] = content.signature
+    data["stamp"] = content.stamp
     return data
