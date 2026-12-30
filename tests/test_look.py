@@ -61,7 +61,7 @@ def test_drawings_are_hidden_from_assistive_technology(example: Page) -> None:
     for drawing in drawings:
         assert drawing.attrs["aria-hidden"] == "true"
         assert drawing.attrs["focusable"] == "false"
-    for name in ("mascot", "paws", "finale"):
+    for name in ("mascot", "reaction", "paws", "finale"):
         assert example.find("div", id=name).attrs["aria-hidden"] == "true"
     for element in example.elements:
         if any(outer.tag == "svg" for outer in ancestors(example, element)):
@@ -138,7 +138,7 @@ def test_mascot_tilts_its_head_after_a_wrong_answer(run_app: RunApp, page: Page)
     assert (start["mascot"], wrong["mascot"], later["mascot"]) == ("", "puzzled", "")
     # The state never blocks the controls, and its end changes nothing else.
     assert wrong["busy"] == [False, False]
-    assert later == wrong | {"mascot": ""}
+    assert later == wrong | {"mascot": "", "reaction": ""}
 
 
 @pytest.mark.parametrize("answer", ["", " ?! "])
@@ -193,6 +193,112 @@ def test_final_message_shows_the_large_drawing(run_app: RunApp) -> None:
         assert (state["finale"], state["mascot"] is None) == (False, False)
     assert final["title"] == "Финал"
     assert (final["finale"], final["mascot"]) == (True, None)
+
+
+# The small face beside the result.
+
+
+def test_small_face_is_beside_the_result(example: Page) -> None:
+    face = example.find("div", id="reaction")
+    message = example.find("p", id="message")
+
+    # Not inside the message: the script replaces the content of that element.
+    assert face.parent is not None
+    assert face.parent == message.parent
+    row = example.elements[face.parent]
+    assert not any("aria-hidden" in outer.attrs for outer in ancestors(example, row))
+    faces = {
+        element.attrs["href"]
+        for element in example.elements
+        if element.tag == "use" and face in ancestors(example, element)
+    }
+    assert {"#face-happy", "#face-puzzled"} <= faces
+
+
+def test_small_face_shows_only_a_reaction_and_keeps_its_place(example: Page) -> None:
+    # `visibility` keeps the space, so nothing moves when the face appears.
+    style = example.find("style").text
+
+    assert re.search(r"^#reaction {[^}]*visibility: hidden;", style, re.MULTILINE)
+    assert re.search(
+        r"^#reaction\.happy,\n#reaction\.puzzled {\s*visibility: visible;\s*}", style, re.MULTILINE
+    )
+    assert not re.search(r"^#reaction[^{]*{[^}]*display: none", style, re.MULTILINE)
+    assert re.search(r"^\.result {[^}]*min-height: 3rem;", style, re.MULTILINE)
+
+
+@pytest.mark.parametrize("answer", ["", "мимо"])
+def test_small_face_is_puzzled_after_a_wrong_answer(
+    run_app: RunApp, page: Page, answer: str
+) -> None:
+    attempt = (("type", answer), SUBMIT)
+
+    result = drive(run_app, page, *attempt, *attempt, WAIT)
+
+    # A repeated answer keeps the face until its own timer ends.
+    assert [state["reaction"] for state in result["states"]] == [
+        "", "", "puzzled", "puzzled", "puzzled", "",
+    ]  # fmt: skip
+    assert {state["reaction"] for state in result["decrypting"]} <= {""}
+    assert result["states"][-1]["message"] == "Неверно"
+
+
+def test_small_face_is_happy_after_the_right_answer(run_app: RunApp, page: Page) -> None:
+    result = drive(run_app, page, *WRONG, *RIGHT, WAIT)
+
+    (success,) = result["successes"]
+    assert (success["message"], success["reaction"]) == ("Верно!", "happy")
+    # The next puzzle starts without a reaction.
+    assert [state["reaction"] for state in result["states"][-2:]] == ["", ""]
+
+
+def test_small_face_ignores_what_is_not_a_wrong_answer(run_app: RunApp, page: Page) -> None:
+    melody = drive(run_app, build(quest_of("melody")), SUBMIT)
+    # The failure comes while the face still shows the reaction to an empty answer.
+    failure = drive(run_app, page, ("type", ""), SUBMIT, *WRONG, brokenDecrypt=True)
+
+    assert failure["states"][-2]["reaction"] == "puzzled"
+    for state in (melody["states"][-1], failure["states"][-1]):
+        assert (state["messageState"], state["reaction"]) == ("wrong", "")
+
+
+def test_restart_calms_the_small_face(run_app: RunApp, page: Page) -> None:
+    result = drive(run_app, page, *RIGHT, *WRONG, *RESTART, WAIT)
+
+    assert [state["reaction"] for state in result["states"][-4:]] == ["puzzled", "puzzled", "", ""]
+
+
+def test_small_face_leaves_with_the_last_puzzle(run_app: RunApp) -> None:
+    result = drive(run_app, build(quest_of("text")), *RIGHT)
+
+    assert (result["states"][-1]["title"], result["states"][-1]["reaction"]) == ("Финал", "")
+
+
+# The step.
+
+
+def test_step_is_above_the_title_and_describes_it(example: Page) -> None:
+    title = example.find("h2", id="stage-title")
+    step = example.find("p", id="step")
+
+    assert title.attrs["aria-describedby"] == "step"
+    order = [element.attrs.get("id") for element in example.elements]
+    assert order.index("quest-title") < order.index("step") < order.index("stage-title")
+    body = example.find("div", **{"class": "window-body"})
+    assert step.parent is not None
+    assert example.elements[step.parent] is body
+
+
+@pytest.mark.parametrize("solved", [0, 1, 2, 3])
+def test_step_is_exposed_once(run_app: RunApp, page: Page, solved: int) -> None:
+    storage = {storage_key(page): stored(*["полная луна"] * solved)}
+
+    result = drive(run_app, page, *RIGHT * (3 - solved), storage=storage)
+
+    steps = list(dict.fromkeys(tuple(state["spokenSteps"]) for state in result["states"]))
+    assert steps == [*((f"Загадка {n} из 3",) for n in range(solved + 1, 4)), ()]
+    for state in result["states"]:
+        assert state["spokenSteps"] == [state["titleDescription"]] * bool(state["step"])
 
 
 # The paws.

@@ -107,8 +107,9 @@
 </svg>
 </header>
 <div class="window-body">
+<p id="step"></p>
 <div class="heading">
-<h2 id="stage-title" tabindex="-1"></h2>
+<h2 id="stage-title" tabindex="-1" aria-describedby="step"></h2>
 <div id="finale" aria-hidden="true" hidden>
 <svg viewBox="0 0 150 216" aria-hidden="true" focusable="false">
 <use href="#shiba-body" y="96" width="150" height="120"/>
@@ -127,13 +128,22 @@
 </div>
 <button id="submit" type="submit">Проверить</button>
 </form>
+<div class="result">
 <p id="message" role="status"></p>
+<div id="reaction" aria-hidden="true">
+<svg class="mascot-head" viewBox="12 14 96 114" aria-hidden="true" focusable="false">
+<use href="#shiba-head" y="18" width="120" height="112"/>
+<use class="face-happy" href="#face-happy" y="18" width="120" height="112"/>
+<use class="face-puzzled" href="#face-puzzled" y="18" width="120" height="112"/>
+<use href="#santa-hat" x="33" y="12" width="56" height="47"/>
+</svg>
+</div>
+</div>
 <button id="hint-button" class="secondary" type="button" aria-expanded="false" aria-controls="hint" hidden>Подсказка</button>
 <p id="hint" hidden></p>
 <noscript><p>Для квеста нужен JavaScript.</p></noscript>
 </div>
 <div class="status-bar">
-<p id="step"></p>
 <div id="paws" aria-hidden="true"><svg class="paw" aria-hidden="true" focusable="false"><use href="#paw"/></svg></div>
 </div>
 </article>

@@ -145,6 +145,13 @@ function accessibleName(node) {
   return node.attributes["aria-label"] ?? node.textContent;
 }
 
+function isHiddenFromAssistiveTechnology(node) {
+  return (
+    node !== null &&
+    (node.attributes["aria-hidden"] === "true" || isHiddenFromAssistiveTechnology(node.parent))
+  );
+}
+
 // Builds the page from a list of [tag, attributes, text, parent index].
 function fakeDocument(elements) {
   const nodes = [];
@@ -201,14 +208,21 @@ function fullSnapshot() {
   const visible = [...descendants(document.root)].filter(isVisible);
   const inWidget = [...descendants(byId("widget"))];
   const mascot = byId("mascot");
+  const reaction = byId("reaction");
   return {
     ...snapshot(),
     step: byId("step").textContent,
+    titleDescription: byId(byId("stage-title").attributes["aria-describedby"]).textContent,
+    spokenSteps: visible
+      .filter((node) => !isHiddenFromAssistiveTechnology(node))
+      .flatMap((node) => node.children)
+      .filter((child) => typeof child === "string" && /^Загадка \d+ из \d+$/.test(child)),
     hint: isVisible(byId("hint")) ? byId("hint").textContent : null,
     hintExpanded: byId("hint-button").attributes["aria-expanded"],
     messageState: byId("message").className,
     cardState: byId("card").className,
     mascot: isVisible(mascot) ? mascot.className : null,
+    reaction: isVisible(reaction) ? reaction.className : null,
     finale: isVisible(byId("finale")),
     paws: byId("paws").children.map((paw) => paw.className),
     fieldVisible: isVisible(byId("answer")),

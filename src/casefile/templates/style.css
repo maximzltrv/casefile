@@ -255,7 +255,7 @@ main {
 
 @keyframes hop {
   50% {
-    transform: translateY(-0.5rem);
+    transform: translateY(-8%);
   }
 }
 
@@ -344,6 +344,12 @@ h1 {
   box-shadow: inset 0 2px 3px rgb(42 33 24 / 25%);
 }
 
+#step {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 /* The title and, on the final message, the large drawing. With large text the
    drawing moves to its own line. */
 .heading {
@@ -359,6 +365,8 @@ h2 {
   margin: 0 0 0.5rem;
   color: #173f94;
   font-size: 1.375rem;
+  /* The step above the title comes into view with the title. */
+  scroll-margin-top: 3rem;
 }
 
 h2:focus {
@@ -380,19 +388,12 @@ h2:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.75rem;
+  justify-content: flex-end;
   min-height: 1.75rem;
   padding: 0.25rem 0.75rem;
   border-top: 1px solid #9aa6c0;
   border-radius: 0 0 0.125rem 0.125rem;
   background: linear-gradient(#fff, var(--silver) 20%, #cfd6e6);
-}
-
-#step {
-  margin: 0;
-  color: #2c3a57;
-  font-size: 0.875rem;
 }
 
 #paws {
@@ -506,9 +507,40 @@ button:disabled {
   padding: 0.25rem 0.75rem;
 }
 
+/* The row has room for the face and for two lines from the start, so a result moves
+   nothing. */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin: 0.25rem 0;
+}
+
+/* With large text the face shrinks before a word of the result breaks. */
 #message {
-  min-height: 1.5em;
-  margin: 0.75rem 0;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+#reaction {
+  flex: 0 1 2.25rem;
+  min-width: 0;
+  visibility: hidden;
+}
+
+#reaction.happy,
+#reaction.puzzled {
+  visibility: visible;
+}
+
+#reaction svg {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  /* The tilted head leaves the view box. */
+  overflow: visible;
 }
 
 #message.wrong {

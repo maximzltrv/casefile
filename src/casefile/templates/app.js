@@ -456,6 +456,7 @@ const TILT_MILLISECONDS = 1000;
 
 async function startQuest() {
   const mascot = document.getElementById("mascot");
+  const reaction = document.getElementById("reaction");
   const finale = document.getElementById("finale");
   const paws = document.getElementById("paws");
   const card = document.getElementById("card");
@@ -483,10 +484,13 @@ async function startQuest() {
   let readAnswer = null;
   let tiltTimer;
 
-  // The states are "happy", "puzzled" and "" (calm). The style sheet draws them.
+  // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
+  // small face beside the result repeats the state: on a phone the mascot is often
+  // off screen.
   function showMascot(state) {
     clearTimeout(tiltTimer);
     mascot.className = state;
+    reaction.className = state;
   }
 
   function tiltMascot() {
