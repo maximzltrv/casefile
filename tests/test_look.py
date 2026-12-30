@@ -264,7 +264,10 @@ def test_small_face_shows_only_a_reaction_and_keeps_its_place(example: Page) -> 
         r"^#reaction\.happy,\n#reaction\.puzzled {\s*visibility: visible;\s*}", style, re.MULTILINE
     )
     assert not re.search(r"^#reaction[^{]*{[^}]*display: none", style, re.MULTILINE)
-    assert re.search(r"^\.result {[^}]*min-height: 3rem;", style, re.MULTILINE)
+    # Two lines of the text; the length is the fallback for a browser without `lh`.
+    assert re.search(
+        r"^\.result {[^}]*min-height: 3\.375rem;\s*min-height: 2lh;", style, re.MULTILINE
+    )
 
 
 @pytest.mark.parametrize("answer", ["", "мимо"])

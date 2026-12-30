@@ -418,12 +418,14 @@ button:disabled {
 }
 
 /* The row has room for the face and for two lines from the start, so a result moves
-   nothing. */
+   nothing. `2lh` follows the line height of the text; the length before it is the same
+   two lines for a browser without the `lh` unit. */
 .result {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 3rem;
+  min-height: 3.375rem;
+  min-height: 2lh;
   margin: 0.25rem 0;
 }
 
