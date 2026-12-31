@@ -504,7 +504,7 @@ _BAD_INTROS: tuple[object, ...] = (None, 1, " ", ["т"], {})
             for value in (None, "Перу", [], [1], [""], {"length": 1})
         ),
         *(TRIP_JSON | {"origin": origin} for origin in (None, " ", 1)),
-        TRIP_JSON | {"passengers": ["а", "б", "в"]},
+        TRIP_JSON | {"passengers": ["а", "б", "в", "г"]},
         TRIP_JSON | {"intro_title": "т"},
         TRIP_JSON | {"intro": "т"},
         *(
@@ -626,3 +626,32 @@ def test_text_of_the_documented_length_leaves_room_for_the_choice(page: Page) ->
     (text_line,) = numbers(r"line-height: ([\d.]+);", text)
 
     assert block <= (plain - with_trip) * text_size * text_line
+
+
+def test_three_passengers_get_three_passes(run_app: RunApp) -> None:
+    trip = replace(TRIP, passengers=("Снеговик", "Лиса", "Пёс"))
+    quest = quest_with(trip)
+    page = build(quest)
+
+    (final,) = run_app("decrypt", script=page.script, payload=page.payload, attempts=[["ключ"]])
+    state = drive(run_app, page, *SOLVE, *CHOOSE)["states"][-1]
+
+    assert final["trip"]["passengers"] == ["Снеговик", "Лиса", "Пёс"]
+    passes = [dict(fields) for fields in state["passes"]]
+    assert [(p["Пассажир"], p["Место"]) for p in passes] == [
+        ("Снеговик", "1A"),
+        ("Лиса", "1B"),
+        ("Пёс", "1C"),
+    ]
+    assert state["passText"].count(DISCLAIMER) == state["passText"].count("Сиба Эйр") == 3
+    assert state["passTags"].count("svg") == 3
+
+
+def test_print_keeps_each_pass_whole_and_compact() -> None:
+    style = render_page(quest_with(TRIP), iterations=FAST_ITERATIONS)
+    paper = style[style.index("@media print {") :]
+
+    assert re.search(r"^  \.pass {\s*margin: 0 0 5mm;\s*break-inside: avoid;", paper, re.MULTILINE)
+    # A narrow pass puts the stub under the main part and does not squeeze the text.
+    assert re.search(r"^  \.pass-body {\s*flex-wrap: wrap;", paper, re.MULTILINE)
+    assert re.search(r"^  \.pass-main {\s*flex-basis: 20rem;", paper, re.MULTILINE)

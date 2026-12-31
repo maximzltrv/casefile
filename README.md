@@ -9,8 +9,8 @@ static host can serve.
 
 ## Status
 
-The build command, the encryption, seven kinds of puzzles and the final
-invitation work.
+The build command, the encryption, seven kinds of puzzles, the story scenes and the
+final invitation work.
 
 ## Usage
 
@@ -115,6 +115,73 @@ The page shows an envelope above the answer field.
   letters look the same on paper. A word of digits can stand beside either.
 - A quest can have one `envelope` puzzle, and it must be the last puzzle.
 
+### Story scenes
+
+Picture scenes can lead the player from puzzle to puzzle. A scene shows a place, up to
+three heroes, a name plate and one line of text. The "Дальше" button or a tap on the
+picture shows the next line. The scenes change nothing in the puzzles.
+
+A `[[puzzle]]` can have up to 3 `[[puzzle.before]]` and up to 3 `[[puzzle.after]]`
+tables. Write them after the plain keys of the puzzle, such as `answer`:
+
+```toml
+[[puzzle.after]]
+place = "lobby"
+cast = ["detective", "dog"]
+lines = [
+  { who = "", text = "Часы пробили полночь." },
+  { who = "detective", text = "Идём дальше." },
+  { who = "dog", text = "Гав!", name = "Щенок" },
+]
+```
+
+- `place`: one of `outside`, `lobby`, `office` and `hall`.
+- `cast`: 1 to 3 different heroes on the picture: `detective`, `guest` and `dog`.
+- `lines`: 1 to 6 tables. `text` has at most 200 characters. `who` is a hero from
+  `cast`; leave it empty for the narrator. The other heroes are dimmed while one
+  speaks. `name` is optional, has at most 20 characters and replaces the name plate
+  for this line.
+
+The optional `[cast]` table gives the heroes their names, at most 20 characters each.
+Each name must hold a Latin or Russian letter or a digit:
+
+```toml
+[cast]
+detective = "Инспектор Метель"
+guest = "Сторож Ёлкин"
+dog = "Пряник"
+```
+
+The scenes after a puzzle and the scenes before the next one play after the correct
+answer. The scenes after the last puzzle play before the invitation, and before the
+story screen of a trip. Each group plays once. After a reload in the middle it starts
+again. "Начать заново" plays all of them again. Scenes do not print.
+
+**The scenes before the first puzzle are public.** Anyone can read them in the page
+source, so write nothing private there. Their name plates are "Детектив", "Гость" and
+"Пёс" unless a line has its own `name`. The build fails if a `[cast]` name occurs in
+the title, the first puzzle, the `message` of its `cipher` or the scenes before it.
+The check ignores these things:
+
+- case, punctuation and the difference between `ё` and `е`;
+- combining marks, such as stress marks (Unicode categories Mn, Mc and Me); the breve of
+  `й` still counts;
+- format characters, such as the soft hyphen and the zero width space (category Cf);
+- the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0;
+- control characters (category Cc) that are not whitespace.
+
+It also finds a name inside a longer word.
+
+The check finds only the whole name. It misses:
+
+- a part of a name;
+- the same words in another order;
+- another spelling or alphabet;
+- an inflected form;
+- a name that is only in the `name` of a line and not in `[cast]`.
+
+Read the public scenes before you publish. All other scenes are encrypted.
+
 ### Final message
 
 The page shows the `[final]` table as an invitation card:
@@ -160,7 +227,7 @@ These keys of the table are required:
 - `styles`: 2 to 6 different strings, at most 40 characters long. Neither list can hold
   "Свой вариант", because the page adds this button.
 - `origin`: the departure city on the passes, at most 30 characters long.
-- `passengers`: 1 or 2 names, at most 30 characters long.
+- `passengers`: 1 to 3 names, at most 30 characters long.
 
 Use first names or nicknames for `passengers`, and nothing more exact than a city for
 `origin`. Do not write full names, document numbers or booking data. Anyone who finds the
@@ -172,7 +239,9 @@ question:
 - `intro_title`: the title, at most 40 characters long.
 - `intro`: the text, at most 600 characters long. A blank line starts a paragraph.
 
-The PDF then has two pages: the invitation and the passes. The choice takes room on
+The PDF then has the invitation on page 1 and the passes after it. Three passes with
+short values fit on page 2; long values move a whole pass to page 3. A print scale
+above 100% adds pages and can cut a pass, so keep the scale at 100%. The choice takes room on
 the first page, so the text fits if it has at most 700 characters and takes at most 13
 printed lines. Some browsers add their own print margins. There long own variants (30
 and 40 characters), a long `label` or a long `signature` lower the limit of 13 lines.
@@ -194,7 +263,8 @@ punctuation as spaces, and `ё` and `е` as the same letter.
 ### Saved progress
 
 The page stores the accepted answers in the `localStorage` of the browser, on the
-player's device and in readable form. After a reload the quest continues from the
+player's device and in readable form. It also stores how far the player has watched the
+scenes. After a reload the quest continues from the
 first unsolved puzzle. A rebuilt quest starts from the beginning, because the
 store belongs to one build and one page address. When the player opens the new
 build at the same address, the page deletes the answers of the older builds. The
@@ -216,14 +286,15 @@ stay private, do one of these:
 
 ### What the page protects
 
-- The title of the quest and the first puzzle are readable in the page source.
-  This includes the hint and what the widget shows, but not `message`, `shift`,
+- The title of the quest, the first puzzle and the scenes before it are readable in the
+  page source. This includes the hint and what the widget shows, but not `message`, `shift`,
   `key`, `combination`, `notes` or the correct order.
 - Anyone can decode the `message` of a `cipher` in the first puzzle without the
   answer, with `shift` or with `key`. The page source holds the encrypted text, and
   these classical ciphers are easy to break.
-- The other puzzles and the final message are encrypted with keys derived from
-  the answers.
+- The other puzzles, their scenes and the final message are encrypted with keys derived
+  from the answers. The drawings of the heroes and the places are part of the public
+  page.
 - Anyone with the page can try answers offline, one stage at a time. Stage 1
   confirms the first answer alone. With that answer known, stage 2 confirms the
   second answer alone, and so on. Later answers do not make up for a weak one,

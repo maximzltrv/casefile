@@ -73,7 +73,10 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q.update(title=1), "quest: 'title' must be a non-empty string"),
         (lambda q: q.update(title=""), "quest: 'title' must be a non-empty string"),
         (lambda q: q.update(title=" \n"), "quest: 'title' must be a non-empty string"),
-        (lambda q: q.update({SECRET: 1}), "quest: unknown key; allowed keys: title, puzzle, final"),
+        (
+            lambda q: q.update({SECRET: 1}),
+            "quest: unknown key; allowed keys: title, puzzle, final, cast",
+        ),
         (lambda q: q.pop("puzzle"), "quest: at least one [[puzzle]] table is required"),
         (lambda q: q.update(puzzle=[]), "quest: at least one [[puzzle]] table is required"),
         (lambda q: q.update(puzzle={}), "quest: at least one [[puzzle]] table is required"),
@@ -81,7 +84,7 @@ def test_text_keeps_its_whitespace() -> None:
         (
             lambda q: q["puzzle"][1].update({SECRET: 1}),
             "puzzle 2: unknown key; allowed keys: title, text, kind, hint, answer,"
-            " cipher, logic, lock, melody, order",
+            " cipher, logic, lock, melody, order, before, after",
         ),
         (lambda q: q["puzzle"][1].pop("title"), "puzzle 2: 'title' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("text"), "puzzle 2: 'text' must be a non-empty string"),
@@ -177,7 +180,7 @@ def test_trip_keeps_its_values_as_written() -> None:
         {"year": 2026},
         {"year": 2100},
         {"countries": [str(n) * 30 for n in range(6)], "styles": [str(n) * 40 for n in range(6)]},
-        {"origin": "я" * 30, "passengers": ["я" * 30] * 2},
+        {"origin": "я" * 30, "passengers": ["я" * 30] * 3},
     ],
 )
 def test_trip_at_its_limits(fields: dict[str, object]) -> None:
@@ -205,8 +208,8 @@ YEAR_RULE = "'year' must be an integer from 2026 to 2100"
         ("origin", (SECRET * 6 + "a",), "'origin' can hold at most 30 characters"),
         (
             "passengers",
-            (SECRET, [], [SECRET] * 3, [""], [1], [SECRET * 6 + "a"]),
-            "'passengers' must be a list of 1 to 2 non-empty strings of at most 30 characters",
+            (SECRET, [], [SECRET] * 4, [""], [1], [SECRET * 6 + "a"]),
+            "'passengers' must be a list of 1 to 3 non-empty strings of at most 30 characters",
         ),
     ],
 )  # fmt: skip

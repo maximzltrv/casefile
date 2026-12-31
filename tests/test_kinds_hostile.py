@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ import pytest
 from casefile.crypto import normalize_answer
 from casefile.kinds import NOTES
 from casefile.loader import QuestError, load_quest, parse_quest
-from casefile.model import LockWidget, OrderWidget, Puzzle, Quest
+from casefile.model import LockWidget, OrderWidget, Puzzle, Quest, Scene
 from casefile.site import render_page
 from support import EXAMPLE, FAST_ITERATIONS, Page, parse_page, storage_key
 
@@ -114,12 +115,19 @@ def test_example_survives_a_wrong_answer_and_a_reload_at_every_step(run_app: Run
     page = build(quest)
     key = storage_key(page)
     wrong = {"melody": [("click", "Колокольчик 8")] * 5, "lock": [], "order": []}
-    stored: dict[str, str] = {}
     # The story screen of the trip comes before the final message.
     assert quest.final.trip
     titles = [puzzle.title for puzzle in quest.puzzles[1:]] + [quest.final.trip.intro_title]
 
-    for puzzle, following in zip(quest.puzzles, titles, strict=True):
+    def through(*scenes: Scene) -> list[tuple[str, str]]:
+        """Return the taps on "Дальше" that finish the scenes."""
+        return [("click", "Дальше")] * sum(len(scene.lines) for scene in scenes)
+
+    stored = drive(run_app, page, *through(*quest.puzzles[0].before))["storage"]
+    stages = [(*one.after, *other.before) for one, other in pairwise(quest.puzzles)]
+    stages.append(quest.puzzles[-1].after)
+
+    for puzzle, following, scenes in zip(quest.puzzles, titles, stages, strict=True):
         kind = puzzle.widget.kind if puzzle.widget else "text"
         failed = drive(run_app, page, *wrong.get(kind, WRONG_TEXT), SUBMIT, storage=stored)
         assert failed["states"][0]["title"] == puzzle.title
@@ -127,7 +135,8 @@ def test_example_survives_a_wrong_answer_and_a_reload_at_every_step(run_app: Run
         assert failed["states"][-1]["message"] == "Неверно"
         assert failed["storage"] == stored
 
-        solved = drive(run_app, page, *solution(puzzle), SUBMIT, storage=stored)
+        actions = (*solution(puzzle), SUBMIT, *through(*scenes))
+        solved = drive(run_app, page, *actions, storage=stored)
         assert solved["states"][-1]["title"] == following
         stored = solved["storage"]
 

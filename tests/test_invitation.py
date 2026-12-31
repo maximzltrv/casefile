@@ -419,7 +419,9 @@ def test_paper_shows_only_the_card(page: Page, print_style: str) -> None:
     hidden = re.search(r"([^{}]*){\s*display: none;\s*}", print_style)
     assert hidden
     selectors = {selector.strip() for selector in hidden[1].split(",")}
-    assert selectors == {".snow", ".garland", ".masthead", ".progress", "#keep", "#restart"}
+    assert selectors == {
+        ".snow", ".garland", ".masthead", ".progress", "#scene", "#keep", "#restart",
+    }  # fmt: skip
 
     def is_hidden(element: Element) -> bool:
         names = {f".{name}" for name in (element.attrs.get("class") or "").split()}

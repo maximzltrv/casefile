@@ -106,14 +106,19 @@ class FakeElement {
     this.append(...nodes);
   }
 
-  addEventListener(type, listener) {
-    if (type in this.listeners) {
-      throw new Error(`second ${type} listener`);
+  addEventListener(type, listener, capture = false) {
+    const key = capture ? `${type} capture` : type;
+    if (key in this.listeners) {
+      throw new Error(`second ${key} listener`);
     }
-    this.listeners[type] = listener;
+    this.listeners[key] = listener;
   }
 
-  focus() {
+  focus(options) {
+    // A focus on the button of the scenes must not scroll the page.
+    if (this.className === "scene-next" && options?.preventScroll !== true) {
+      throw new Error("the focus on this button scrolls the page");
+    }
     // Without a tab index the body does not take the focus.
     if (this === document.body) {
       return;
@@ -250,7 +255,61 @@ function fullSnapshot() {
       .flatMap((node) => node.children)
       .filter((child) => typeof child === "string"),
     widgetTags: inWidget.slice(1).map((node) => node.tag),
+    scene: sceneState(),
+    guarded: byId("main").className === "guarded",
+    nextDescription:
+      document.focused?.className === "scene-next"
+        ? (document.focused.attributes["aria-describedby"] ?? null)
+        : null,
   };
+}
+
+// The scene screen: the picture and the words on it, or null without a scene.
+function sceneState() {
+  if (!isVisible(byId("scene"))) {
+    return null;
+  }
+  const art = [...descendants(byId("scene-art"))].filter(isVisible);
+  const shown = (prefix) =>
+    art.filter((node) => node.id.startsWith(prefix)).map((node) => node.id.slice(prefix.length));
+  return {
+    places: shown("place-"),
+    heroes: shown("hero-"),
+    dimmed: art.filter((node) => node.className.split(" ").includes("dim")).map((n) => n.id.slice(5)),
+    name: isVisible(byId("scene-name")) ? byId("scene-name").textContent : null,
+    text: byId("scene-text").textContent,
+    card: isVisible(byId("card")),
+  };
+}
+
+// Runs the capture listeners around the target, from the root down, as a browser does.
+// True if one of them stops the event: the target then does not get it.
+function isStopped(target, type) {
+  if (target === null) {
+    return false;
+  }
+  if (isStopped(target.parent, type)) {
+    return true;
+  }
+  let prevented = false;
+  let stopped = false;
+  target.listeners[`${type} capture`]?.({
+    preventDefault: () => (prevented = true),
+    stopPropagation: () => (stopped = true),
+  });
+  if (prevented !== stopped) {
+    throw new Error(`half a stop of the ${type} event`);
+  }
+  return stopped;
+}
+
+// As in a browser, only a visible picture takes a tap. The focus leaves the button.
+function tap() {
+  if (!isVisible(byId("scene-art"))) {
+    throw new Error("cannot tap a hidden picture");
+  }
+  document.focused = null;
+  byId("scene-art").listeners.click();
 }
 
 const isOwnField = (node) => node.tag === "input" && "maxlength" in node.attributes;
@@ -269,6 +328,9 @@ function ownField() {
 }
 
 function typeOwn(text) {
+  if (isStopped(ownField(), "keydown")) {
+    return;
+  }
   ownField().value = text;
   ownField().listeners.input();
 }
@@ -286,6 +348,11 @@ function typeKeyword(text) {
   keywordField().listeners.input();
 }
 
+// Enter in the answer field: the browser submits the form unless a listener stops the key.
+function pressEnter() {
+  return isStopped(byId("answer"), "keydown") ? undefined : submitForm();
+}
+
 // As in a browser, Enter submits the form around the field.
 function enterKeyword() {
   const field = keywordField();
@@ -296,6 +363,9 @@ function enterKeyword() {
 }
 
 function pressKey(key) {
+  if (isStopped(ownField(), "keydown")) {
+    return;
+  }
   let prevented = false;
   ownField().listeners.keydown({ key, preventDefault: () => (prevented = true) });
   if (prevented !== (key === "Enter")) {
@@ -322,6 +392,9 @@ function click(name) {
   );
   if (found.length !== 1 || found[0].disabled) {
     throw new Error(`cannot click ${name}: ${found.length} found`);
+  }
+  if (isStopped(found[0], "click")) {
+    return undefined;
   }
   document.focused = found[0];
   return found[0].attributes.type === "submit" ? submitForm() : found[0].listeners.click();
@@ -462,7 +535,7 @@ function loadPage({ script, elements, storage = {}, audio = "missing", ...option
   let lastTimer = 0;
   globalThis.setTimeout = (callback, delay) => {
     lastTimer += 1;
-    if (delay === TILT_MILLISECONDS) {
+    if (delay === TILT_MILLISECONDS || delay === INPUT_GUARD_MILLISECONDS) {
       page.timers.set(lastTimer, callback);
     } else if (delay === SUCCESS_MILLISECONDS) {
       page.fireTimers();
@@ -526,7 +599,7 @@ const commands = {
   // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME],
   // ["slide", VALUE], ["focus", ID], ["own", TEXT] and ["key", KEY] (the field for an own
   // variant), ["keyword", TEXT] and ["enter-keyword"] (the key field of a cipher),
-  // ["wait"] (the pending timers fire) or
+  // ["wait"] (the pending timers fire), ["tap"] (a tap on the picture of a scene) or
   // ["store", JSON] (another tab adds these items to the storage). Returns the state after the start and after each action.
   // A click on the submit button submits the form. If `clickWhileChecking` is set,
   // the player clicks that button during each decryption.
@@ -546,17 +619,21 @@ const commands = {
     const states = [fullSnapshot()];
     for (const [action, argument] of actions) {
       if (action === "type") {
-        byId("answer").value = argument;
+        if (!isStopped(byId("answer"), "keydown")) {
+          byId("answer").value = argument;
+        }
       } else if (action === "focus") {
         byId(argument).focus();
       } else if (action === "wait") {
         page.fireTimers();
+      } else if (action === "tap") {
+        tap();
       } else if (action === "store") {
         Object.entries(JSON.parse(argument)).forEach(([key, value]) => page.items.set(key, value));
       } else {
         const others = { own: typeOwn, key: pressKey, keyword: typeKeyword };
         others["enter-keyword"] = enterKeyword;
-        await { submit: submitForm, click, slide, ...others }[action](argument);
+        await { submit: pressEnter, click, slide, ...others }[action](argument);
       }
       states.push(fullSnapshot());
     }

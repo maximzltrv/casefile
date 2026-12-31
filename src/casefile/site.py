@@ -6,7 +6,7 @@ from hashlib import sha256
 from importlib.resources import files
 from string import Template
 
-from casefile.content import content_to_json
+from casefile.content import content_to_json, scenes_to_json
 from casefile.crypto import FORMAT_VERSION, PBKDF2_ITERATIONS, encrypt_quest
 from casefile.model import Quest
 
@@ -48,7 +48,8 @@ def _build_payload(quest: Quest, iterations: int) -> dict[str, object]:
         "version": FORMAT_VERSION,
         "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": iterations},
         "title": quest.title,
-        "first": content_to_json(quest.puzzles[0]),
+        # Public: the scenes here carry no name of the cast.
+        "first": content_to_json(quest.puzzles[0]) | scenes_to_json(quest.puzzles[0].before),
         "stages": [
             {
                 "salt": b64encode(stage.salt).decode(),

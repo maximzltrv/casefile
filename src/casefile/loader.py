@@ -7,10 +7,12 @@ because a misplaced quote can turn quest text into a key.
 
 import re
 import tomllib
-from collections.abc import Callable, Mapping
+import unicodedata
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import TypeGuard
 
+from casefile.content import content_to_json, scenes_to_json
 from casefile.crypto import normalize_answer
 from casefile.kinds import (
     LATIN_LETTERS,
@@ -22,10 +24,14 @@ from casefile.kinds import (
     shuffle_items,
 )
 from casefile.model import (
+    HEROES,
+    PLACES,
     STAMPS,
+    Cast,
     CipherWidget,
     EnvelopeWidget,
     FinalMessage,
+    Line,
     LockSymbol,
     LockWidget,
     LogicWidget,
@@ -33,6 +39,7 @@ from casefile.model import (
     OrderWidget,
     Puzzle,
     Quest,
+    Scene,
     Trip,
     Widget,
 )
@@ -67,10 +74,20 @@ _MAX_INTRO_TITLE = 40
 _MAX_INTRO = 600
 _TRIP_YEARS = range(2026, 2101)
 
+_MAX_HERO_NAME = 20
+_MAX_SCENES = 3
+_MAX_SCENE_LINES = 6
+_MAX_LINE = 200
+# The values of these keys in the JSON form are not text of the definition.
+_STRUCTURE_KEYS = frozenset({"kind", "place", "cast", "who"})
+
 # The answer of an envelope puzzle is the only one that keeps the final message
 # private, so it must be a phrase.
 _MIN_ENVELOPE_WORDS = 4
 _MIN_ENVELOPE_WORD = 3
+
+# Unicode calls these letters, but they show nothing.
+_HANGUL_FILLERS = frozenset("\u115f\u1160\u3164\uffa0")
 
 # They select the text form or the emoji form of a character and are invisible.
 _VARIATION_SELECTORS = re.compile("[\ufe0e\ufe0f]")
@@ -108,7 +125,7 @@ def parse_quest(data: Mapping[str, object]) -> Quest:
     Raises:
         QuestError: The data does not describe a valid quest.
     """
-    _check_keys(data, ("title", "puzzle", "final"), "quest")
+    _check_keys(data, ("title", "puzzle", "final", "cast"), "quest")
     title = _text(data, "title", "quest")
 
     tables = data.get("puzzle")
@@ -118,7 +135,13 @@ def parse_quest(data: Mapping[str, object]) -> Quest:
         _parse_puzzle(table, f"puzzle {number}") for number, table in enumerate(tables, start=1)
     )
     _check_envelope_place(puzzles)
-    return Quest(title=title, puzzles=puzzles, final=_parse_final(data.get("final")))
+    final = _parse_final(data.get("final"))
+    cast = _parse_cast(data["cast"]) if "cast" in data else Cast()
+    # The page holds the message of a cipher only in a form that is easy to break.
+    first = puzzles[0].widget
+    message = [tables[0]["cipher"]["message"]] if isinstance(first, CipherWidget) else []
+    _check_public_names(title, puzzles[0], cast, message)
+    return Quest(title=title, puzzles=puzzles, final=final, cast=cast)
 
 
 def _check_envelope_place(puzzles: tuple[Puzzle, ...]) -> None:
@@ -138,7 +161,8 @@ def _check_envelope_place(puzzles: tuple[Puzzle, ...]) -> None:
 def _parse_puzzle(data: object, where: str) -> Puzzle:
     if isinstance(data, dict) and "envelope" in data:
         raise QuestError(f"{where}: kind 'envelope' has no parameter table")
-    table = _table(data, ("title", "text", "kind", "hint", "answer", *_WIDGET_PARSERS), where)
+    allowed = ("title", "text", "kind", "hint", "answer", *_WIDGET_PARSERS, "before", "after")
+    table = _table(data, allowed, where)
     title = _text(table, "title", where)
     text = _text(table, "text", where)
     hint = _text(table, "hint", where) if "hint" in table else None
@@ -153,7 +177,130 @@ def _parse_puzzle(data: object, where: str) -> Puzzle:
     _check_answer(answer, where)
     if isinstance(widget, EnvelopeWidget):
         _check_envelope_answer(answer, where)
-    return Puzzle(title=title, text=text, answer=answer, hint=hint, widget=widget)
+    return Puzzle(
+        title=title,
+        text=text,
+        answer=answer,
+        hint=hint,
+        widget=widget,
+        before=_parse_scenes(table, "before", where),
+        after=_parse_scenes(table, "after", where),
+    )
+
+
+def _parse_scenes(table: Mapping[str, object], key: str, where: str) -> tuple[Scene, ...]:
+    entries = table.get(key, [])
+    if not isinstance(entries, list) or len(entries) > _MAX_SCENES:
+        raise QuestError(f"{where}: '{key}' must be a list of at most {_MAX_SCENES} tables")
+    return tuple(
+        _parse_scene(entry, f"{where}, '{key}' scene {number}")
+        for number, entry in enumerate(entries, start=1)
+    )
+
+
+def _parse_scene(data: object, where: str) -> Scene:
+    table = _table(data, ("place", "cast", "lines"), where)
+    place = table.get("place")
+    if not isinstance(place, str) or place not in PLACES:
+        raise QuestError(f"{where}: 'place' must be one of: {', '.join(PLACES)}")
+    heroes = table.get("cast")
+    # The membership test comes first: a set cannot hold every TOML value.
+    if (
+        not isinstance(heroes, list)
+        or not heroes
+        or not all(hero in HEROES for hero in heroes)
+        or len(set(heroes)) < len(heroes)
+    ):
+        raise QuestError(
+            f"{where}: 'cast' must be a list of 1 to {len(HEROES)} different heroes from:"
+            f" {', '.join(HEROES)}"
+        )
+    lines = table.get("lines")
+    if not isinstance(lines, list) or len(lines) not in range(1, _MAX_SCENE_LINES + 1):
+        raise QuestError(f"{where}: 'lines' must be a list of 1 to {_MAX_SCENE_LINES} tables")
+    return Scene(
+        place=place,
+        cast=tuple(heroes),
+        lines=tuple(
+            _parse_line(line, heroes, f"{where}, line {number}")
+            for number, line in enumerate(lines, start=1)
+        ),
+    )
+
+
+def _parse_line(data: object, heroes: list[str], where: str) -> Line:
+    table = _table(data, ("who", "text", "name"), where)
+    # An empty or absent "who" is the narrator.
+    who = table.get("who", "")
+    if who != "" and who not in heroes:
+        raise QuestError(f"{where}: 'who' must be empty or a hero from the 'cast' of the scene")
+    return Line(
+        text=_limited_text(table, "text", where, _MAX_LINE),
+        who=str(who) or None,
+        name=_short_text(table, "name", where, _MAX_HERO_NAME),
+    )
+
+
+def _parse_cast(data: object) -> Cast:
+    where = "cast"
+    table = _table(data, HEROES, where)
+    names = {hero: _limited_text(table, hero, where, _MAX_HERO_NAME) for hero in table}
+    for hero, name in names.items():
+        # The check of the public part compares folded text.
+        if not _fold(name):
+            raise QuestError(f"{where}: '{hero}' must hold a Latin or Russian letter or a digit")
+    return Cast(**names)
+
+
+def _check_public_names(title: str, first: Puzzle, cast: Cast, clear: list[str]) -> None:
+    """Reject a name of the cast in the part of the page that anyone can read."""
+    # Without default names the JSON form holds only text of the definition.
+    shown = content_to_json(first) | scenes_to_json(first.before, names={})
+    public = [title, *clear, *_texts(shown)]
+    texts = [_fold(text) for text in public]
+    for hero, name in cast.names().items():
+        if any(_fold(name) in text for text in texts):
+            raise QuestError(
+                f"cast: the name of '{hero}' occurs in the public part of the page:"
+                " the title, the first puzzle or the scenes before it"
+            )
+
+
+def _fold(text: str) -> str:
+    """Return ``text`` as the check of the public part compares it.
+
+    Format characters, combining marks, Hangul fillers and control characters other
+    than whitespace do not count. The answers do not use this form: the browser mirrors
+    only ``normalize_answer``.
+    """
+    kept: list[str] = []
+    for char in unicodedata.normalize("NFD", "".join(filter(_counts, text))):
+        # A decomposed "й" is "и" with a breve, and it is a letter of its own.
+        breve = char == "\u0306" and kept and kept[-1] in ("и", "И")
+        if unicodedata.category(char) not in ("Mn", "Me", "Mc") or breve:
+            kept.append(char)
+    return normalize_answer(unicodedata.normalize("NFC", "".join(kept)))
+
+
+def _counts(char: str) -> bool:
+    """Tell if the character can be a part of a name; the marks are checked later."""
+    category = unicodedata.category(char)
+    if category == "Cc":
+        return char.isspace()
+    return category != "Cf" and char not in _HANGUL_FILLERS
+
+
+def _texts(value: object) -> Iterator[str]:
+    """Yield the strings of the definition in the JSON form of a puzzle."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key not in _STRUCTURE_KEYS:
+                yield from _texts(item)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            yield from _texts(item)
 
 
 def _parse_widget(table: Mapping[str, object], where: str) -> tuple[Widget | None, str | None]:
@@ -394,7 +541,7 @@ def _parse_trip(data: object, where: str) -> Trip:
         countries=_options(table, "countries", where, _MAX_COUNTRY),
         styles=_options(table, "styles", where, _MAX_STYLE),
         origin=_limited_text(table, "origin", where, _MAX_PASS_LINE),
-        passengers=_strings(table, "passengers", where, 1, 2, longest=_MAX_PASS_LINE),
+        passengers=_strings(table, "passengers", where, 1, 3, longest=_MAX_PASS_LINE),
         intro_title=_short_text(table, "intro_title", where, _MAX_INTRO_TITLE),
         intro=_short_text(table, "intro", where, _MAX_INTRO),
     )
