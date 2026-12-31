@@ -161,8 +161,16 @@ again. "Начать заново" plays all of them again. Scenes do not print.
 source, so write nothing private there. Their name plates are "Детектив", "Гость" and
 "Пёс" unless a line has its own `name`. The build fails if a `[cast]` name occurs in
 the title, the first puzzle, the `message` of its `cipher` or the scenes before it.
-The check ignores case, punctuation, the difference between `ё` and `е`, stress marks
-and invisible characters. It also finds a name inside a longer word.
+The check ignores these things:
+
+- case, punctuation and the difference between `ё` and `е`;
+- combining marks, such as stress marks (Unicode categories Mn, Mc and Me); the breve of
+  `й` still counts;
+- format characters, such as the soft hyphen and the zero width space (category Cf);
+- the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0;
+- control characters (category Cc) that are not whitespace.
+
+It also finds a name inside a longer word.
 
 The check finds only the whole name. It misses:
 

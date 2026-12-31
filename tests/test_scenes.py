@@ -299,6 +299,31 @@ def test_invisible_character_does_not_hide_a_cast_name(mark: str, marked: str) -
 
 
 @pytest.mark.parametrize(
+    "ignored",
+    ["\u20dd", "\u0903", "\u115f", "\u1160", "\u3164", "\uffa0", "\x01", "\x7f", "\x9f"],
+    ids=lambda char: f"U+{ord(char):04X}",
+)
+def test_character_that_shows_nothing_does_not_hide_a_cast_name(ignored: str) -> None:
+    data = definition()
+    data["puzzle"][0]["text"] = NAME[:3] + ignored + NAME[3:]
+    data |= {"cast": {"guest": NAME}}
+
+    with pytest.raises(QuestError) as caught:
+        parse_quest(data)
+
+    assert str(caught.value) == LEAK
+
+
+@pytest.mark.parametrize("space", ["\n", "\t", "\x1f", "\x85"], ids=repr)
+def test_control_character_that_is_whitespace_still_separates(space: str) -> None:
+    data = definition()
+    data["puzzle"][0]["text"] = NAME[:3] + space + NAME[3:]
+    data |= {"cast": {"guest": NAME}}
+
+    assert parse_quest(data).cast.guest == NAME
+
+
+@pytest.mark.parametrize(
     ("text", "found"),
     [("Йод", True), ("Йо\u0301д", True), ("Й\u0301од", True), ("Иод", False)],
 )

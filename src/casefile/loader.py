@@ -86,6 +86,9 @@ _STRUCTURE_KEYS = frozenset({"kind", "place", "cast", "who"})
 _MIN_ENVELOPE_WORDS = 4
 _MIN_ENVELOPE_WORD = 3
 
+# Unicode calls these letters, but they show nothing.
+_HANGUL_FILLERS = frozenset("\u115f\u1160\u3164\uffa0")
+
 # They select the text form or the emoji form of a character and are invisible.
 _VARIATION_SELECTORS = re.compile("[\ufe0e\ufe0f]")
 
@@ -266,17 +269,25 @@ def _check_public_names(title: str, first: Puzzle, cast: Cast, clear: list[str])
 def _fold(text: str) -> str:
     """Return ``text`` as the check of the public part compares it.
 
-    Invisible characters and combining marks do not count. The answers do not use this
-    form: the browser mirrors only ``normalize_answer``.
+    Format characters, combining marks, Hangul fillers and control characters other
+    than whitespace do not count. The answers do not use this form: the browser mirrors
+    only ``normalize_answer``.
     """
-    visible = "".join(char for char in text if unicodedata.category(char) != "Cf")
     kept: list[str] = []
-    for char in unicodedata.normalize("NFD", visible):
+    for char in unicodedata.normalize("NFD", "".join(filter(_counts, text))):
         # A decomposed "й" is "и" with a breve, and it is a letter of its own.
         breve = char == "\u0306" and kept and kept[-1] in ("и", "И")
-        if unicodedata.category(char) != "Mn" or breve:
+        if unicodedata.category(char) not in ("Mn", "Me", "Mc") or breve:
             kept.append(char)
     return normalize_answer(unicodedata.normalize("NFC", "".join(kept)))
+
+
+def _counts(char: str) -> bool:
+    """Tell if the character can be a part of a name; the marks are checked later."""
+    category = unicodedata.category(char)
+    if category == "Cc":
+        return char.isspace()
+    return category != "Cf" and char not in _HANGUL_FILLERS
 
 
 def _texts(value: object) -> Iterator[str]:
