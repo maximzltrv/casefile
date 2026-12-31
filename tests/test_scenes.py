@@ -27,6 +27,8 @@ RunApp = Callable[..., Any]
 Action = tuple[str, ...]
 
 NEXT, TAP = ("click", "Дальше"), ("tap",)
+# The input guard after the last scene ends.
+WAIT = ("wait",)
 RESTART = (("click", "Начать заново"), ("click", "Да, стереть"))
 FIRST = (("type", "раз"), ("submit",))
 SECOND = (("type", "два"), ("submit",))
@@ -485,7 +487,7 @@ def test_scenes_advance_to_the_puzzle(run_app: RunApp, page: Page, advance: Acti
 
 
 def test_whole_quest_plays_each_scene_once(run_app: RunApp, page: Page) -> None:
-    actions = (NEXT, NEXT, NEXT, *FIRST, NEXT, TAP, *SECOND, NEXT)
+    actions = (NEXT, NEXT, NEXT, WAIT, *FIRST, NEXT, TAP, WAIT, *SECOND, NEXT)
 
     result = drive(run_app, page, *actions)
 
@@ -494,7 +496,7 @@ def test_whole_quest_plays_each_scene_once(run_app: RunApp, page: Page) -> None:
         "После 1", "Привет.",
         "После 2",
     ]  # fmt: skip
-    after_first = result["states"][5]
+    after_first = result["states"][6]
     assert after_first["focused"] == "Дальше"
     assert after_first["buttons"] == ["Дальше", "Начать заново"]
     assert after_first["scene"]["places"] == ["hall"]
@@ -536,7 +538,7 @@ def test_reload(run_app: RunApp, page: Page, values: dict[str, Any], line: str |
 
 
 def test_reload_in_the_middle_starts_the_scenes_again(run_app: RunApp, page: Page) -> None:
-    before = drive(run_app, page, NEXT, NEXT, NEXT, *FIRST, NEXT)
+    before = drive(run_app, page, NEXT, NEXT, NEXT, WAIT, *FIRST, NEXT)
 
     (state,) = drive(run_app, page, storage=before["storage"])["states"]
 
@@ -547,7 +549,7 @@ def test_reload_in_the_middle_starts_the_scenes_again(run_app: RunApp, page: Pag
 def test_restart_plays_the_scenes_again(run_app: RunApp, page: Page) -> None:
     storage = saved(page, answers=["раз"])
 
-    result = drive(run_app, page, *RESTART, NEXT, NEXT, NEXT, *FIRST, storage=storage)
+    result = drive(run_app, page, *RESTART, NEXT, NEXT, NEXT, WAIT, *FIRST, storage=storage)
 
     restarted = result["states"][2]
     assert (words(restarted), restarted["focused"]) == ("Ночь.", "Дальше")
@@ -566,7 +568,7 @@ def test_restart_during_the_scenes(run_app: RunApp, page: Page) -> None:
 
 
 def test_scenes_work_without_storage(run_app: RunApp, page: Page) -> None:
-    result = drive(run_app, page, NEXT, NEXT, NEXT, *FIRST, storage="blocked")
+    result = drive(run_app, page, NEXT, NEXT, NEXT, WAIT, *FIRST, storage="blocked")
 
     assert words(result["states"][-1]) == "После 1"
 
@@ -590,7 +592,9 @@ def trip_page() -> Page:
 
 
 def test_scenes_come_before_the_trip_intro(run_app: RunApp, trip_page: Page) -> None:
-    result = drive(run_app, trip_page, *FIRST, NEXT, NEXT, *CHOOSE, ("click", "Изменить выбор"))
+    change = ("click", "Изменить выбор")
+
+    result = drive(run_app, trip_page, *FIRST, NEXT, WAIT, NEXT, *CHOOSE, change)
 
     states = result["states"]
     assert (words(states[2]), states[2]["passText"]) == ("Пора.", None)
@@ -774,3 +778,71 @@ def test_new_backgrounds_stay_small_and_flat() -> None:
         assert len(symbol.encode()) <= 1536
         assert "Gradient" not in symbol
         assert "<text" not in symbol
+
+
+# The input guard after the last scene.
+
+SUBMIT, BUTTON = ("submit",), ("click", "Проверить")
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        BUTTON,
+        SUBMIT,
+        ("type", "раз"),
+        ("click", "Начать заново"),
+    ],
+    ids=["tap on the check button", "enter key", "typing", "tap on the restart button"],
+)
+def test_card_ignores_input_right_after_the_last_scene(
+    run_app: RunApp, page: Page, second: Action
+) -> None:
+    storage = saved(page, answers=["раз"], seen=0)
+
+    result = drive(run_app, page, NEXT, NEXT, second, storage=storage)
+
+    *_, left, after = result["states"]
+    assert (left["scene"], left["guarded"]) == (None, True)
+    # No "wrong" for the empty answer and no restart question.
+    assert after == left
+    assert stored_value(result, page) == {"answers": ["раз"], "seen": 1}
+
+
+def test_tap_and_typing_work_after_the_guard_time(run_app: RunApp, page: Page) -> None:
+    storage = saved(page, answers=["раз"], seen=0)
+
+    empty = drive(run_app, page, NEXT, NEXT, WAIT, BUTTON, storage=storage)["states"]
+    answered = drive(run_app, page, NEXT, NEXT, WAIT, *SECOND, storage=storage)["states"]
+
+    assert not empty[-2]["guarded"]
+    assert empty[-1]["message"] == "Неверно"
+    assert answered[-2]["input"] == "два"
+    assert words(answered[-1]) == "После 2"
+
+
+def test_card_takes_input_without_scenes(run_app: RunApp, page: Page) -> None:
+    (state,) = drive(run_app, page, storage=saved(page, answers=["раз"], seen=1))["states"]
+
+    assert (state["scene"], state["guarded"]) == (None, False)
+
+
+def test_second_tap_does_not_skip_the_trip_story(run_app: RunApp, trip_page: Page) -> None:
+    result = drive(run_app, trip_page, *FIRST, NEXT, NEXT)
+
+    *_, story, after = result["states"]
+    assert (story["title"], story["guarded"]) == ("Записка", True)
+    assert after == story
+
+
+def test_trip_story_button_works_after_the_guard_time(run_app: RunApp, trip_page: Page) -> None:
+    states = drive(run_app, trip_page, *FIRST, NEXT, WAIT, NEXT)["states"]
+
+    assert states[-1]["title"] == "Куда летим?"
+
+
+def test_guard_stops_keys_and_clicks_in_the_capture_phase(page: Page) -> None:
+    assert 'for (const type of ["click", "keydown", "keyup"])' in page.script
+    style = render_page(QUEST, iterations=FAST_ITERATIONS)
+    # Taps do not reach an input or a slider either.
+    assert re.search(r"^main\.guarded {\s*pointer-events: none;", style, re.MULTILINE)

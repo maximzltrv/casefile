@@ -20,6 +20,7 @@ RunApp = Callable[..., Any]
 Action = tuple[str, ...]
 
 NEXT, TAP, SUBMIT = ("click", "Дальше"), ("tap",), ("submit",)
+WAIT = ("wait",)
 ANSWERS = ("раз", "два", "три")
 
 
@@ -106,10 +107,10 @@ def test_quest_with_one_puzzle_plays_its_scenes_on_both_sides(run_app: RunApp) -
     puzzle = Puzzle("Дверь", "Где?", "раз", before=scenes("до"), after=scenes("после"))
     single = build(Quest("Квест", (puzzle,), FinalMessage("Финал", "Конец")))
 
-    result = drive(run_app, single, NEXT, ("type", "раз"), SUBMIT, NEXT)
+    result = drive(run_app, single, NEXT, WAIT, ("type", "раз"), SUBMIT, NEXT)
 
     states = [shown(state) for state in result["states"]]
-    assert states == ["до", "Дверь", "Дверь", "после", "Финал"]
+    assert states == ["до", "Дверь", "Дверь", "Дверь", "после", "Финал"]
 
 
 # Saved progress.
@@ -173,11 +174,11 @@ def test_stage_without_scenes_between_two_with_scenes(run_app: RunApp) -> None:
     sparse = build(quest)
     first, second = ("type", "раз"), ("type", "два")
 
-    played = drive(run_app, sparse, NEXT, first, SUBMIT, second, SUBMIT, NEXT)
+    played = drive(run_app, sparse, NEXT, WAIT, first, SUBMIT, second, SUBMIT, NEXT)
     reloaded = drive(run_app, sparse, storage=stored(sparse, answers=["раз"], seen=0))
 
     assert [shown(state) for state in played["states"]] == [
-        "начало", "Дверь 1", "Дверь 1", "Дверь 2", "Дверь 2", "конец", "Финал",
+        "начало", "Дверь 1", "Дверь 1", "Дверь 1", "Дверь 2", "Дверь 2", "конец", "Финал",
     ]  # fmt: skip
     assert shown(reloaded["states"][0]) == "Дверь 2"
 
@@ -219,7 +220,9 @@ def test_restart_after_seen_scenes_plays_all_of_them_again(run_app: RunApp, page
     storage = stored(page, answers=ANSWERS, seen=3)
     restart = (("click", "Начать заново"), ("click", "Да, стереть"))
 
-    result = drive(run_app, page, *restart, NEXT, NEXT, ("type", "раз"), SUBMIT, storage=storage)
+    result = drive(
+        run_app, page, *restart, NEXT, NEXT, WAIT, ("type", "раз"), SUBMIT, storage=storage
+    )
 
     start, _, restarted, *_, second = result["states"]
     assert (shown(start), shown(restarted), shown(second)) == ("Финал", "b1.1", "a1.1")

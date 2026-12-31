@@ -766,12 +766,14 @@ function createPass({ main, stub }) {
 
 const SUCCESS_MILLISECONDS = 1200;
 const TILT_MILLISECONDS = 1000;
-// The button of the restart can appear where the last tap on the scenes was.
-const RESTART_GUARD_MILLISECONDS = 500;
+// After the scenes a second tap or key press on the last "Дальше" lands on what took its
+// place: the answer form, the button of the trip or the restart.
+const INPUT_GUARD_MILLISECONDS = 500;
 // In characters. A longer quest name does not fit beside the mascot on a phone.
 const LONG_TITLE = 36;
 
 async function startQuest() {
+  const main = document.getElementById("main");
   const mascot = document.getElementById("mascot");
   const reaction = document.getElementById("reaction");
   const finale = document.getElementById("finale");
@@ -820,7 +822,7 @@ async function startQuest() {
   let savedTrip;
   let seen;
   let nextLine = null;
-  let restartGuarded = false;
+  let inputGuarded = false;
 
   const save = () => store?.save(solved, savedTrip, seen);
   const sceneNext = createButton(
@@ -886,6 +888,12 @@ async function startQuest() {
     restartButton.hidden = open;
   }
 
+  // The class stops taps and clicks, the listeners of `main` stop the keys.
+  function guardInput(guarded) {
+    inputGuarded = guarded;
+    main.className = guarded ? "guarded" : "";
+  }
+
   // The scenes of a stage play once, in front of its puzzle or of the final message.
   function showStage(content) {
     // Without `seen` the comparison is false.
@@ -927,8 +935,8 @@ async function startQuest() {
       save();
       showContent(content);
       stageTitle.focus();
-      restartGuarded = true;
-      setTimeout(() => (restartGuarded = false), RESTART_GUARD_MILLISECONDS);
+      guardInput(true);
+      setTimeout(() => guardInput(false), INPUT_GUARD_MILLISECONDS);
     };
     showMessage("");
     showMascot("");
@@ -1200,9 +1208,6 @@ async function startQuest() {
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
-    if (restartGuarded) {
-      return;
-    }
     toggleRestart(true);
     restartNo.focus();
   });
@@ -1218,6 +1223,21 @@ async function startQuest() {
     showStage(payload.first);
     focusStage();
   });
+
+  // In the capture phase, so no control gets the event. A screen reader can click
+  // through the class, so the listeners take the clicks too.
+  for (const type of ["click", "keydown", "keyup"]) {
+    main.addEventListener(
+      type,
+      (event) => {
+        if (inputGuarded) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+      true,
+    );
+  }
 
   sceneSay.append(sceneNext);
   sceneArt.addEventListener("click", () => nextLine?.());
