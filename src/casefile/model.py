@@ -12,6 +12,9 @@ from typing import ClassVar
 
 # ``templates/index.html`` holds one drawing for each name.
 STAMPS = ("star", "heart", "plane")
+# The template also holds one drawing for each place and each hero of a scene.
+PLACES = ("outside", "lobby", "office", "hall")
+HEROES = ("detective", "guest", "dog")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -78,10 +81,45 @@ Widget = CipherWidget | LogicWidget | LockWidget | MelodyWidget | OrderWidget | 
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class Line:
+    """One line of a scene. ``who`` is one of ``HEROES``, or ``None`` for the narrator.
+
+    ``name`` replaces the name plate for this line.
+    """
+
+    text: str
+    who: str | None = None
+    name: str | None = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Scene:
+    """A picture of one of ``PLACES`` with the heroes of ``cast`` and the lines on it."""
+
+    place: str
+    cast: tuple[str, ...]
+    lines: tuple[Line, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Cast:
+    """The display names of the heroes."""
+
+    detective: str | None = None
+    guest: str | None = None
+    dog: str | None = None
+
+    def names(self) -> dict[str, str]:
+        """Return the names that the definition gives, by hero."""
+        return {hero: name for hero in HEROES if (name := getattr(self, hero)) is not None}
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Puzzle:
     """One puzzle and the answer that solves it.
 
-    A puzzle without a widget is a plain question with an answer field.
+    A puzzle without a widget is a plain question with an answer field. The scenes of
+    ``before`` play in front of the puzzle and those of ``after`` behind its answer.
     """
 
     title: str
@@ -89,6 +127,8 @@ class Puzzle:
     answer: str
     hint: str | None = None
     widget: Widget | None = None
+    before: tuple[Scene, ...] = ()
+    after: tuple[Scene, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -134,3 +174,4 @@ class Quest:
     title: str
     puzzles: tuple[Puzzle, ...]
     final: FinalMessage
+    cast: Cast = Cast()

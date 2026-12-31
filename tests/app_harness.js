@@ -113,7 +113,11 @@ class FakeElement {
     this.listeners[type] = listener;
   }
 
-  focus() {
+  focus(options) {
+    // A focus on the button of the scenes must not scroll the page.
+    if (this.className === "scene-next" && options?.preventScroll !== true) {
+      throw new Error("the focus on this button scrolls the page");
+    }
     // Without a tab index the body does not take the focus.
     if (this === document.body) {
       return;
@@ -250,7 +254,39 @@ function fullSnapshot() {
       .flatMap((node) => node.children)
       .filter((child) => typeof child === "string"),
     widgetTags: inWidget.slice(1).map((node) => node.tag),
+    scene: sceneState(),
+    nextDescription:
+      document.focused?.className === "scene-next"
+        ? (document.focused.attributes["aria-describedby"] ?? null)
+        : null,
   };
+}
+
+// The scene screen: the picture and the words on it, or null without a scene.
+function sceneState() {
+  if (!isVisible(byId("scene"))) {
+    return null;
+  }
+  const art = [...descendants(byId("scene-art"))].filter(isVisible);
+  const shown = (prefix) =>
+    art.filter((node) => node.id.startsWith(prefix)).map((node) => node.id.slice(prefix.length));
+  return {
+    places: shown("place-"),
+    heroes: shown("hero-"),
+    dimmed: art.filter((node) => node.className.split(" ").includes("dim")).map((n) => n.id.slice(5)),
+    name: isVisible(byId("scene-name")) ? byId("scene-name").textContent : null,
+    text: byId("scene-text").textContent,
+    card: isVisible(byId("card")),
+  };
+}
+
+// As in a browser, only a visible picture takes a tap. The focus leaves the button.
+function tap() {
+  if (!isVisible(byId("scene-art"))) {
+    throw new Error("cannot tap a hidden picture");
+  }
+  document.focused = null;
+  byId("scene-art").listeners.click();
 }
 
 const isOwnField = (node) => node.tag === "input" && "maxlength" in node.attributes;
@@ -462,7 +498,7 @@ function loadPage({ script, elements, storage = {}, audio = "missing", ...option
   let lastTimer = 0;
   globalThis.setTimeout = (callback, delay) => {
     lastTimer += 1;
-    if (delay === TILT_MILLISECONDS) {
+    if (delay === TILT_MILLISECONDS || delay === RESTART_GUARD_MILLISECONDS) {
       page.timers.set(lastTimer, callback);
     } else if (delay === SUCCESS_MILLISECONDS) {
       page.fireTimers();
@@ -526,7 +562,7 @@ const commands = {
   // Performs each action in turn: ["type", TEXT], ["submit"], ["click", NAME],
   // ["slide", VALUE], ["focus", ID], ["own", TEXT] and ["key", KEY] (the field for an own
   // variant), ["keyword", TEXT] and ["enter-keyword"] (the key field of a cipher),
-  // ["wait"] (the pending timers fire) or
+  // ["wait"] (the pending timers fire), ["tap"] (a tap on the picture of a scene) or
   // ["store", JSON] (another tab adds these items to the storage). Returns the state after the start and after each action.
   // A click on the submit button submits the form. If `clickWhileChecking` is set,
   // the player clicks that button during each decryption.
@@ -551,6 +587,8 @@ const commands = {
         byId(argument).focus();
       } else if (action === "wait") {
         page.fireTimers();
+      } else if (action === "tap") {
+        tap();
       } else if (action === "store") {
         Object.entries(JSON.parse(argument)).forEach(([key, value]) => page.items.set(key, value));
       } else {

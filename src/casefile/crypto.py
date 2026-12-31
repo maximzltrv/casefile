@@ -12,13 +12,14 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from casefile.content import content_to_json
-from casefile.model import FinalMessage, Puzzle, Quest
+from casefile.content import NEUTRAL_NAMES, content_to_json, scenes_to_json
+from casefile.model import Quest
 
 FORMAT_VERSION = 1
 PBKDF2_ITERATIONS = 600_000
@@ -55,11 +56,18 @@ def encrypt_quest(
     """Encrypt everything behind the first puzzle, one stage per puzzle.
 
     Stage k opens with the answers to puzzles 1..k. It holds puzzle k+1, or
-    the final message after the last puzzle. Pass a lower ``iterations`` only
-    in tests.
+    the final message after the last puzzle, and the scenes in front of it. Pass a
+    lower ``iterations`` only in tests.
     """
     answers = [normalize_answer(puzzle.answer) for puzzle in quest.puzzles]
-    contents: tuple[Puzzle | FinalMessage, ...] = (*quest.puzzles[1:], quest.final)
+    names = {**NEUTRAL_NAMES, **quest.cast.names()}
+    contents = [
+        content_to_json(puzzle) | scenes_to_json((*previous.after, *puzzle.before), names)
+        for previous, puzzle in pairwise(quest.puzzles)
+    ]
+    contents.append(
+        content_to_json(quest.final) | scenes_to_json(quest.puzzles[-1].after, names)
+    )
     return tuple(
         _encrypt_stage(number, answers[:number], content, iterations)
         for number, content in enumerate(contents, start=1)
@@ -67,11 +75,11 @@ def encrypt_quest(
 
 
 def _encrypt_stage(
-    number: int, answers: Sequence[str], content: Puzzle | FinalMessage, iterations: int
+    number: int, answers: Sequence[str], content: dict[str, object], iterations: int
 ) -> EncryptedStage:
     salt = os.urandom(_SALT_BYTES)
     nonce = os.urandom(_NONCE_BYTES)
-    plaintext = json.dumps(content_to_json(content), ensure_ascii=False).encode()
+    plaintext = json.dumps(content, ensure_ascii=False).encode()
     # GCM keeps the plaintext length. Trailing spaces hide the exact length of
     # the content; JSON parsers ignore them.
     padded_size = math.ceil(len(plaintext) / _CONTENT_STEP_BYTES) * _CONTENT_STEP_BYTES

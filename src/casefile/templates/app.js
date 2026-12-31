@@ -232,7 +232,26 @@ function passFields(trip, choice, index) {
   };
 }
 
-// Saved progress: the accepted answers in normalized form and the choice of the trip.
+// Story scenes. The places and the heroes mirror casefile/model.py, and the template has
+// one drawing for each.
+
+const PLACES = ["outside", "lobby", "office", "hall"];
+const HEROES = ["detective", "guest", "dog"];
+
+function isScenes(scenes) {
+  const isList = (values, isValid) =>
+    Array.isArray(values) && values.length > 0 && values.every(isValid);
+  return isList(
+    scenes,
+    (scene) =>
+      PLACES.includes(scene?.place) &&
+      isList(scene.cast, (hero) => HEROES.includes(hero)) &&
+      isList(scene.lines, (line) => typeof line?.text === "string"),
+  );
+}
+
+// Saved progress: the accepted answers in normalized form, the choice of the trip and
+// `seen`, the number of answers at the last stage whose scenes the player has finished.
 
 // All pages of an origin share one store, so the keys of this page start with its
 // path. A host serves the same page with and without the file name.
@@ -253,8 +272,9 @@ async function payloadDigest(payloadText) {
 function parseProgress(text, limit) {
   let answers;
   let trip;
+  let seen;
   try {
-    ({ answers, trip } = JSON.parse(text) ?? {});
+    ({ answers, trip, seen } = JSON.parse(text) ?? {});
   } catch {
     return { answers: [] };
   }
@@ -264,7 +284,11 @@ function parseProgress(text, limit) {
     answers.every(
       (answer) => typeof answer === "string" && answer !== "" && normalizeAnswer(answer) === answer,
     );
-  return isValid ? { answers, trip } : { answers: [] };
+  if (!isValid) {
+    return { answers: [] };
+  }
+  const isCount = Number.isInteger(seen) && seen >= 0 && seen <= limit;
+  return { answers, trip, seen: isCount ? seen : undefined };
 }
 
 // localStorage can be absent, blocked or full. The quest then continues from
@@ -297,8 +321,8 @@ function createProgressStore(prefix, digest) {
   return {
     removeOlderBuilds,
     load: (limit) => parseProgress(attempt((storage) => storage.getItem(key)), limit),
-    save: (answers, trip) =>
-      attempt((storage) => storage.setItem(key, JSON.stringify({ answers, trip }))),
+    save: (answers, trip, seen) =>
+      attempt((storage) => storage.setItem(key, JSON.stringify({ answers, trip, seen }))),
     clear: () => {
       attempt((storage) => storage.removeItem(key));
       removeOlderBuilds();
@@ -742,6 +766,8 @@ function createPass({ main, stub }) {
 
 const SUCCESS_MILLISECONDS = 1200;
 const TILT_MILLISECONDS = 1000;
+// The button of the restart can appear where the last tap on the scenes was.
+const RESTART_GUARD_MILLISECONDS = 500;
 // In characters. A longer quest name does not fit beside the mascot on a phone.
 const LONG_TITLE = 36;
 
@@ -778,6 +804,11 @@ async function startQuest() {
   const restartConfirm = document.getElementById("restart-confirm");
   const restartYes = document.getElementById("restart-yes");
   const restartNo = document.getElementById("restart-no");
+  const scene = document.getElementById("scene");
+  const sceneArt = document.getElementById("scene-art");
+  const sceneSay = document.getElementById("scene-say");
+  const sceneName = document.getElementById("scene-name");
+  const sceneText = document.getElementById("scene-text");
   const payloadText = document.getElementById("payload").textContent;
   const payload = JSON.parse(payloadText);
   const playBell = createBellPlayer();
@@ -786,6 +817,19 @@ async function startQuest() {
   let readAnswer = null;
   let askTrip = null;
   let tiltTimer;
+  let savedTrip;
+  let seen;
+  let nextLine = null;
+  let restartGuarded = false;
+
+  const save = () => store?.save(solved, savedTrip, seen);
+  const sceneNext = createButton(
+    { class: "scene-next", "aria-describedby": "scene-words" },
+    "Дальше",
+    () => nextLine?.(),
+  );
+  // Without this a tap on the picture can scroll the page to the button.
+  const focusNext = () => sceneNext.focus({ preventScroll: true });
 
   // The states are "happy", "puzzled" and "" (calm). The style sheet draws them. The
   // small face beside the result repeats the state: on a phone the mascot is often
@@ -842,12 +886,80 @@ async function startQuest() {
     restartButton.hidden = open;
   }
 
+  // The scenes of a stage play once, in front of its puzzle or of the final message.
+  function showStage(content) {
+    // Without `seen` the comparison is false.
+    if (isScenes(content.scenes) && !(seen >= solved.length)) {
+      playScenes(content);
+    } else {
+      showContent(content);
+    }
+  }
+
+  function showScene({ place, cast }, { who, name, text }) {
+    for (const each of PLACES) {
+      document.getElementById(`place-${each}`).hidden = each !== place;
+    }
+    for (const hero of HEROES) {
+      const drawing = document.getElementById(`hero-${hero}`);
+      drawing.hidden = !cast.includes(hero);
+      // The narrator has no `who` and dims nobody.
+      drawing.className = who === undefined || who === hero ? "hero" : "hero dim";
+    }
+    sceneName.textContent = name ?? "";
+    sceneName.hidden = name === undefined;
+    sceneText.textContent = text;
+  }
+
+  // The scenes take the place of the card. A reload starts them again.
+  function playScenes(content) {
+    const lines = content.scenes.flatMap((each) => each.lines.map((line) => [each, line]));
+    let number = 0;
+    nextLine = () => {
+      number += 1;
+      if (number < lines.length) {
+        showScene(...lines[number]);
+        // A tap on the picture leaves the focus elsewhere.
+        focusNext();
+        return;
+      }
+      seen = solved.length;
+      save();
+      showContent(content);
+      stageTitle.focus();
+      restartGuarded = true;
+      setTimeout(() => (restartGuarded = false), RESTART_GUARD_MILLISECONDS);
+    };
+    showMessage("");
+    showMascot("");
+    mascot.hidden = true;
+    card.hidden = true;
+    passes.hidden = true;
+    keep.hidden = true;
+    restart.hidden = solved.length === 0;
+    toggleRestart(false);
+    scene.hidden = false;
+    showScene(...lines[0]);
+  }
+
+  // The focus after a change of the stage.
+  function focusStage() {
+    if (scene.hidden) {
+      stageTitle.focus();
+    } else {
+      focusNext();
+    }
+  }
+
   // Without a valid choice of the trip the final message starts with the story screen, if
   // the quest has one, and the questions.
-  function showStage(content, savedChoice) {
+  function showContent(content) {
+    nextLine = null;
+    scene.hidden = true;
+    card.hidden = false;
     const isFinal = content.kind === "final";
     const trip = isFinal && isTrip(content.trip) ? content.trip : null;
-    const choice = trip && parseChoice(savedChoice, trip);
+    const choice = trip && parseChoice(savedTrip, trip);
     const widget = content.widget
       ? WIDGETS[content.widget.kind](content.widget, playBell)
       : { nodes: [] };
@@ -948,8 +1060,9 @@ async function startQuest() {
       const choice = Object.fromEntries(
         QUESTIONS.map(({ key, read }) => [key, read(trip, draft[key])]),
       );
-      store?.save(solved, choice);
-      showStage(content, choice);
+      savedTrip = choice;
+      save();
+      showContent(content);
       stageTitle.focus();
     }
 
@@ -1024,14 +1137,15 @@ async function startQuest() {
         return;
       }
       solved = answers;
-      store?.save(solved);
+      savedTrip = undefined;
+      save();
       showMessage("Верно!", "right");
       card.className = "solved";
       showMascot("happy");
       showPaws();
       await new Promise((resolve) => setTimeout(resolve, SUCCESS_MILLISECONDS));
       showStage(content);
-      stageTitle.focus();
+      focusStage();
     } catch {
       // For example, crypto.subtle does not exist on a plain HTTP page.
       showMessage(
@@ -1044,13 +1158,16 @@ async function startQuest() {
     }
   }
 
-  // Returns the first unsolved puzzle, or the final message, and the stored trip.
+  // Returns the first unsolved puzzle, or the final message.
   async function restoreProgress() {
     try {
       const digest = await payloadDigest(payloadText);
       store = createProgressStore(progressPrefix(location.pathname), digest);
       store.removeOlderBuilds();
-      const { answers: saved, trip } = store.load(payload.stages.length);
+      const progress = store.load(payload.stages.length);
+      const { answers: saved } = progress;
+      savedTrip = progress.trip;
+      seen = progress.seen;
       if (saved.length > 0) {
         showMessage("Восстанавливаем прогресс…");
       }
@@ -1061,13 +1178,13 @@ async function startQuest() {
         const content = await decryptStage(payload, answers);
         if (content !== null) {
           solved = answers;
-          return [content, trip];
+          return content;
         }
       }
     } catch {
       // The browser cannot decrypt. The first check reports this to the player.
     }
-    return [payload.first];
+    return payload.first;
   }
 
   form.addEventListener("submit", (event) => {
@@ -1083,6 +1200,9 @@ async function startQuest() {
   hintButton.addEventListener("click", () => toggleHint(hint.hidden));
   // Not confirm(): the browsers inside messengers can suppress it.
   restartButton.addEventListener("click", () => {
+    if (restartGuarded) {
+      return;
+    }
     toggleRestart(true);
     restartNo.focus();
   });
@@ -1093,16 +1213,25 @@ async function startQuest() {
   restartYes.addEventListener("click", () => {
     store?.clear();
     solved = [];
+    savedTrip = undefined;
+    seen = undefined;
     showStage(payload.first);
-    stageTitle.focus();
+    focusStage();
   });
 
+  sceneSay.append(sceneNext);
+  sceneArt.addEventListener("click", () => nextLine?.());
   createPaws();
   document.title = payload.title;
   questTitle.textContent = payload.title;
   questTitle.className = Array.from(payload.title).length > LONG_TITLE ? "long" : "";
   setBusy(true);
-  showStage(...(await restoreProgress()));
+  const content = await restoreProgress();
+  // More than the answers that open: this value is not from this quest.
+  if (seen > solved.length) {
+    seen = undefined;
+  }
+  showStage(content);
   // This also clears a busy state that a reload restored.
   setBusy(false);
 }

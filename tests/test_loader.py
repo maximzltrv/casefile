@@ -73,7 +73,10 @@ def test_text_keeps_its_whitespace() -> None:
         (lambda q: q.update(title=1), "quest: 'title' must be a non-empty string"),
         (lambda q: q.update(title=""), "quest: 'title' must be a non-empty string"),
         (lambda q: q.update(title=" \n"), "quest: 'title' must be a non-empty string"),
-        (lambda q: q.update({SECRET: 1}), "quest: unknown key; allowed keys: title, puzzle, final"),
+        (
+            lambda q: q.update({SECRET: 1}),
+            "quest: unknown key; allowed keys: title, puzzle, final, cast",
+        ),
         (lambda q: q.pop("puzzle"), "quest: at least one [[puzzle]] table is required"),
         (lambda q: q.update(puzzle=[]), "quest: at least one [[puzzle]] table is required"),
         (lambda q: q.update(puzzle={}), "quest: at least one [[puzzle]] table is required"),
@@ -81,7 +84,7 @@ def test_text_keeps_its_whitespace() -> None:
         (
             lambda q: q["puzzle"][1].update({SECRET: 1}),
             "puzzle 2: unknown key; allowed keys: title, text, kind, hint, answer,"
-            " cipher, logic, lock, melody, order",
+            " cipher, logic, lock, melody, order, before, after",
         ),
         (lambda q: q["puzzle"][1].pop("title"), "puzzle 2: 'title' must be a non-empty string"),
         (lambda q: q["puzzle"][1].pop("text"), "puzzle 2: 'text' must be a non-empty string"),

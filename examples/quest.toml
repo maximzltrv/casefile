@@ -2,6 +2,11 @@
 # real quest definition out of version control.
 title = "Дело о новогоднем ключе"
 
+[cast]
+detective = "Инспектор Метель"
+guest = "Сторож Ёлкин"
+dog = "Пряник"
+
 [[puzzle]]
 kind = "cipher"
 title = "Надпись на стекле"
@@ -19,6 +24,31 @@ answer = "старых часов"
 message = "Ищите гирлянду у старых часов"
 key = "снегирь"
 
+[[puzzle.before]]
+place = "outside"
+cast = ["detective", "dog"]
+lines = [
+  { who = "", text = "Ночь, метель и вывеска «Снежинск-на-Часах». Часы на башне стоят." },
+  { who = "detective", text = "Нам сюда. В письме просили приехать до утра." },
+  { who = "dog", text = "Гав!" },
+]
+
+[[puzzle.before]]
+place = "lobby"
+cast = ["detective", "guest", "dog"]
+lines = [
+  { who = "guest", text = "Вы из сыскного бюро? Пропал ключ от старых часов." },
+  { who = "detective", text = "Тогда начнём с окна. На нём кто-то оставил строку." },
+]
+
+[[puzzle.after]]
+place = "lobby"
+cast = ["detective", "guest", "dog"]
+lines = [
+  { who = "guest", text = "Гирлянда у часов! А рядом три подарка." },
+  { who = "detective", text = "И три свидетеля. Запишем, кто что говорит." },
+]
+
 [[puzzle]]
 kind = "logic"
 title = "Три подарка"
@@ -35,6 +65,14 @@ clues = [
   "Снеговик не взял ни шарф, ни фонарь.",
   "Заяц сказал, что шарф ему не нужен.",
   "Подарок Лисы не звенит.",
+]
+
+[[puzzle.after]]
+place = "hall"
+cast = ["guest", "dog"]
+lines = [
+  { who = "", text = "В коридоре что-то звякнуло." },
+  { who = "guest", text = "Фонарь у него. Посветим на шкатулку?" },
 ]
 
 [[puzzle]]
@@ -59,6 +97,14 @@ symbols = [
 ]
 combination = ["звезда", "ёлка", "снежинка", "колокольчик"]
 
+[[puzzle.after]]
+place = "office"
+cast = ["detective", "dog"]
+lines = [
+  { who = "detective", text = "Крышка поддалась. Внутри что-то звенит." },
+  { who = "dog", text = "Гав-гав!", name = "Пёс у шкатулки" },
+]
+
 [[puzzle]]
 kind = "melody"
 title = "Восемь колокольчиков"
@@ -74,6 +120,14 @@ hint = "Числа на колокольчиках и есть порядков�
 
 [puzzle.melody]
 notes = ["ми", "соль", "фа", "ля", "ре"]
+
+[[puzzle.after]]
+place = "office"
+cast = ["detective", "guest"]
+lines = [
+  { who = "detective", text = "Слышите? Мелодия разбудила кого-то наверху." },
+  { who = "guest", text = "Это снегирь. Он помнит, как готовили праздник." },
+]
 
 [[puzzle]]
 kind = "order"
@@ -96,6 +150,14 @@ items = [
   "Положили подарки",
 ]
 
+[[puzzle.after]]
+place = "lobby"
+cast = ["detective", "guest", "dog"]
+lines = [
+  { who = "", text = "Огни зажглись. Под ёлкой лежит конверт." },
+  { who = "detective", text = "Последняя подсказка не на стене. Открываем конверт." },
+]
+
 [[puzzle]]
 kind = "envelope"
 title = "Конверт"
@@ -105,6 +167,22 @@ text = """
 Введите четыре слова из конверта."""
 hint = "Регистр букв и лишние пробелы не важны."
 answer = "якорь мармелад телескоп овраг"
+
+[[puzzle.after]]
+place = "hall"
+cast = ["detective", "dog"]
+lines = [
+  { who = "detective", text = "Ключ был в кармане тулупа, на крючке у шкафчиков." },
+  { who = "dog", text = "Гав!" },
+]
+
+[[puzzle.after]]
+place = "outside"
+cast = ["detective", "guest", "dog"]
+lines = [
+  { who = "", text = "Часы на башне снова идут." },
+  { who = "guest", text = "Останьтесь на праздник. Приглашение уже готово." },
+]
 
 [final]
 label = "Приглашение"

@@ -1021,6 +1021,127 @@ dt {
   }
 }
 
+/* Story scenes: the picture, under it one row with the name plate and the button, then
+   the line. Nothing above the button depends on the line, so the button stays in place.
+   The places of the heroes are shares of the box of the actors, which keeps the shape of
+   the full picture when the viewport limits the height. */
+
+#scene {
+  max-width: 22.5rem;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  border-radius: 0.75rem;
+  background: var(--night);
+}
+
+#scene-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 18 / 19;
+  /* The second value wins where the browser knows the dynamic viewport. */
+  max-height: 46vh;
+  max-height: 46dvh;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.place,
+.place svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.actors {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: 18 / 19;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.hero {
+  position: absolute;
+  bottom: -1.5%;
+}
+
+.hero svg {
+  display: block;
+  width: 100%;
+}
+
+#hero-detective {
+  left: -4%;
+  width: 54.5%;
+}
+
+#hero-guest {
+  right: -5%;
+  width: 57%;
+}
+
+/* In front of the two others. */
+#hero-dog {
+  z-index: 1;
+  left: 35.5%;
+  width: 29%;
+}
+
+/* Darker and still solid: the background does not show through. */
+.dim {
+  filter: brightness(0.55);
+}
+
+#scene-say {
+  position: relative;
+  padding: 0.75rem 0.875rem 1rem;
+}
+
+/* The row of the name plate and the button. It has the same height without a name, and
+   room for a name of two rows. */
+#scene-plate {
+  display: flex;
+  align-items: center;
+  height: 3rem;
+  margin-right: 7.5rem;
+}
+
+#scene-name {
+  margin: 0;
+  padding: 0.125rem 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+#scene-text {
+  margin: 0.625rem 0 0;
+  font: 1.125rem/1.45 Georgia, "Times New Roman", serif;
+  white-space: pre-wrap;
+}
+
+.scene-next {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.875rem;
+  width: 7rem;
+  height: 3rem;
+  border-color: var(--gold);
+  background: var(--gold);
+  font-weight: 600;
+}
+
+#scene :focus-visible {
+  outline-color: #fff;
+}
+
 /* Paper: the card on one A4 page and the boarding passes on the next one. The page has no
    margin, because a browser prints the address of the page there. The lengths follow the
    font size of this block and not the text size of the phone. */
@@ -1046,6 +1167,7 @@ dt {
   .garland,
   .masthead,
   .progress,
+  #scene,
   #keep,
   #restart {
     display: none;
