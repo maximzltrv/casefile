@@ -180,7 +180,7 @@ def test_trip_keeps_its_values_as_written() -> None:
         {"year": 2026},
         {"year": 2100},
         {"countries": [str(n) * 30 for n in range(6)], "styles": [str(n) * 40 for n in range(6)]},
-        {"origin": "я" * 30, "passengers": ["я" * 30] * 2},
+        {"origin": "я" * 30, "passengers": ["я" * 30] * 3},
     ],
 )
 def test_trip_at_its_limits(fields: dict[str, object]) -> None:
@@ -208,8 +208,8 @@ YEAR_RULE = "'year' must be an integer from 2026 to 2100"
         ("origin", (SECRET * 6 + "a",), "'origin' can hold at most 30 characters"),
         (
             "passengers",
-            (SECRET, [], [SECRET] * 3, [""], [1], [SECRET * 6 + "a"]),
-            "'passengers' must be a list of 1 to 2 non-empty strings of at most 30 characters",
+            (SECRET, [], [SECRET] * 4, [""], [1], [SECRET * 6 + "a"]),
+            "'passengers' must be a list of 1 to 3 non-empty strings of at most 30 characters",
         ),
     ],
 )  # fmt: skip

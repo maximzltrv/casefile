@@ -163,7 +163,7 @@ const MONTHS = [
 ];
 const COUNTRY_LIMIT = 30;
 const STYLE_LIMIT = 40;
-const SEATS = ["1A", "1B"];
+const SEATS = ["1A", "1B", "1C"];
 
 // Returns the text that the page keeps for an own variant, or null if it is not usable.
 function cleanVariant(text, limit) {

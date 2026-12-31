@@ -1232,9 +1232,49 @@ dt {
     break-before: page;
   }
 
+  /* Three ordinary passes go on one page. A pass is never cut in two. */
   .pass {
-    margin: 0 0 14mm;
+    margin: 0 0 5mm;
     break-inside: avoid;
+  }
+
+  .pass-head {
+    padding-block: 0.125rem;
+  }
+
+  .pass-guest {
+    width: 2.25rem;
+  }
+
+  .pass-main,
+  .stub {
+    padding: 0.5rem 1rem;
+  }
+
+  .pass-main .note,
+  .bars {
+    margin-top: 0.5rem;
+  }
+
+  .bars {
+    height: 2rem;
+  }
+
+  .pass dl {
+    gap: 0.375rem 1rem;
+  }
+
+  /* Where the pass is narrow for its text, the stub goes under the main part. */
+  .pass-body {
+    flex-wrap: wrap;
+  }
+
+  .pass-main {
+    flex-basis: 20rem;
+  }
+
+  .stub {
+    flex-grow: 1;
   }
 
   .guest {

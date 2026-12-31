@@ -541,7 +541,7 @@ def _parse_trip(data: object, where: str) -> Trip:
         countries=_options(table, "countries", where, _MAX_COUNTRY),
         styles=_options(table, "styles", where, _MAX_STYLE),
         origin=_limited_text(table, "origin", where, _MAX_PASS_LINE),
-        passengers=_strings(table, "passengers", where, 1, 2, longest=_MAX_PASS_LINE),
+        passengers=_strings(table, "passengers", where, 1, 3, longest=_MAX_PASS_LINE),
         intro_title=_short_text(table, "intro_title", where, _MAX_INTRO_TITLE),
         intro=_short_text(table, "intro", where, _MAX_INTRO),
     )

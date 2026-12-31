@@ -227,7 +227,7 @@ These keys of the table are required:
 - `styles`: 2 to 6 different strings, at most 40 characters long. Neither list can hold
   "Свой вариант", because the page adds this button.
 - `origin`: the departure city on the passes, at most 30 characters long.
-- `passengers`: 1 or 2 names, at most 30 characters long.
+- `passengers`: 1 to 3 names, at most 30 characters long.
 
 Use first names or nicknames for `passengers`, and nothing more exact than a city for
 `origin`. Do not write full names, document numbers or booking data. Anyone who finds the
@@ -239,7 +239,9 @@ question:
 - `intro_title`: the title, at most 40 characters long.
 - `intro`: the text, at most 600 characters long. A blank line starts a paragraph.
 
-The PDF then has two pages: the invitation and the passes. The choice takes room on
+The PDF then has the invitation on page 1 and the passes after it. Three passes with
+short values fit on page 2; long values move a whole pass to page 3. A print scale
+above 100% adds pages and can cut a pass, so keep the scale at 100%. The choice takes room on
 the first page, so the text fits if it has at most 700 characters and takes at most 13
 printed lines. Some browsers add their own print margins. There long own variants (30
 and 40 characters), a long `label` or a long `signature` lower the limit of 13 lines.
